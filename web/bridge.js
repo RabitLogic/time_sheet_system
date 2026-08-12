@@ -82,7 +82,8 @@ globalThis.__tss_export = (payloadJson, filename) => {
       }
     }
     applyTemplateStyle(ws)
-    XLSX.utils.book_append_sheet(wb, ws, sheet.name)
+    // 未填姓名时给工作表一个默认标签名，避免空字符串报错
+    XLSX.utils.book_append_sheet(wb, ws, sheet.name || '工时表')
   }
   // 原生 App（Capacitor）：写入缓存 → 系统分享面板（可存到文件/发送）
   if (Capacitor.isNativePlatform()) {

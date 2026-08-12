@@ -490,6 +490,27 @@ body {
   font-size: 15px;
 }
 
+/* 隐私遮罩：工资/工时输入框显示为圆点（Chromium 系列支持） */
+.masked {
+  -webkit-text-security: disc;
+}
+
+.eye-btn {
+  margin-left: auto;
+  padding: 5px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.eye-btn:hover {
+  background: #f1f5f9;
+}
+
 /* ===== 移动端适配 ===== */
 @media (max-width: 720px) {
   .app {

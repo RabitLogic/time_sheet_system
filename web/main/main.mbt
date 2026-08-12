@@ -30,6 +30,7 @@ enum Msg {
   PrevMonth
   NextMonth
   ClearDay(Int)
+  ToggleSalary
 }
 
 ///|
@@ -47,6 +48,7 @@ struct Model {
   status : String
   open_picker : TimePicker?
   selected_day : Int
+  show_salary : Bool
 } derive(Eq)
 
 ///|
@@ -73,20 +75,22 @@ fn initial_model() -> Model {
     status: "",
     open_picker: None,
     selected_day: 1,
+    show_salary: false,
   }
   match @lib.parse_template_rows(get_default_template()) {
     Ok(sheet) =>
       {
         ..base,
         loaded: true,
-        name: sheet.name,
+        // 只取模板格式（主体/工价/扣款等），不导入示例数据与个人隐私
+        name: "",
         project: sheet.project,
         subject: sheet.subject,
         rate: sheet.rate,
         deduction: sheet.deduction,
-        days: sheet.days,
-        status: "已导入默认模板：\{sheet.name}",
-        selected_day: first_data_day(sheet.days),
+        days: empty_days(),
+        status: "已载入默认模板（仅格式）",
+        selected_day: 1,
       }
     Err(_) => base
   }
@@ -156,6 +160,7 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
         ({ ..model, month: model.month + 1, selected_day: 1 }, none)
       }
     ClearDay(day) => ({ ..model, days: clear_day(model.days, day) }, none)
+    ToggleSalary => ({ ..model, show_salary: !model.show_salary }, none)
   }
 }
 
@@ -210,7 +215,7 @@ fn load_template(model : Model, json : String) -> (Model, Cmd) {
           rate: sheet.rate,
           deduction: sheet.deduction,
           days: sheet.days,
-          status: "已导入模板：\{sheet.name}",
+          status: "已导入模板",
         },
         none,
       )
@@ -258,10 +263,6 @@ fn view(model : Model, emit : Emit[Msg]) -> Html {
 fn header_section(emit : Emit[Msg], model : Model) -> Html {
   div(class="header") <| [
     h1("外包人员工时记录"),
-    p(
-      class="sub",
-      "参照《科沐恒外包人员工时.xlsx》模板：导入模板 → 逐日填写上下班时间 → 导出 Excel（SheetJS 生成）。",
-    ),
     div(class="actions") <| [
       button(
         class="btn primary",
@@ -303,7 +304,7 @@ fn editor_section(emit : Emit[Msg], model : Model) -> Html {
     calendar_section(emit, model, today),
     day_detail(emit, model),
     shift_legend(),
-    summary_line(model),
+    summary_line(emit, model),
   ]
 }
 
@@ -414,8 +415,8 @@ fn day_detail(emit : Emit[Msg], model : Model) -> Html {
       ),
     ],
     div(class="day-stats") <| [
-      span("工时：\{fmt_num(hours)} 小时"),
-      span("价格：\{fmt_num(price)} 元"),
+      span("工时：\{masked_fmt(model.show_salary, hours)} 小时"),
+      span("价格：\{masked_fmt(model.show_salary, price)} 元"),
     ],
     button(
       class="btn day-clear",
@@ -445,14 +446,14 @@ fn time_field(
 ///|
 fn info_bar(emit : Emit[Msg], model : Model) -> Html {
   div(class="info") <| [
-    field(emit, "姓名", model.name, s => SetName(s)),
-    field(emit, "项目", model.project, s => SetProject(s)),
-    field(emit, "主体", model.subject, s => SetSubject(s)),
-    field(emit, "工价(元/H)", "\{model.rate}", s => SetRate(s)),
-    field(emit, "扣款(元)", "\{model.deduction}", s => SetDeduction(s)),
-    field(emit, "休息(时)", fmt_rest(model.rest), s => SetRest(s)),
-    field(emit, "年份", "\{model.year}", s => SetYear(s)),
-    field(emit, "月份", "\{model.month}", s => SetMonth(s)),
+    field(emit, "姓名", model.name, s => SetName(s), false),
+    field(emit, "项目", model.project, s => SetProject(s), false),
+    field(emit, "主体", model.subject, s => SetSubject(s), false),
+    field(emit, "工价(元/H)", "\{model.rate}", s => SetRate(s), true),
+    field(emit, "扣款(元)", "\{model.deduction}", s => SetDeduction(s), true),
+    field(emit, "休息(时)", fmt_rest(model.rest), s => SetRest(s), false),
+    field(emit, "年份", "\{model.year}", s => SetYear(s), false),
+    field(emit, "月份", "\{model.month}", s => SetMonth(s), false),
   ]
 }
 
@@ -462,10 +463,12 @@ fn field(
   label_text : String,
   value : String,
   mk : (String) -> Msg,
+  privacy : Bool,
 ) -> Html {
+  let input_cls = if privacy { "field-input masked" } else { "field-input" }
   label(class="field") <| [
     span(class="field-label", "\{label_text}"),
-    input(class="field-input", value~, on_input=emit.map(mk)),
+    input(class=input_cls, value~, on_input=emit.map(mk)),
   ]
 }
 
@@ -492,7 +495,7 @@ fn day_stats(model : Model, day : Int) -> (Double, Double) {
 }
 
 ///|
-fn summary_line(model : Model) -> Html {
+fn summary_line(emit : Emit[Msg], model : Model) -> Html {
   let mut total_price = 0.0
   for day in 1..<=@lib.days_in_month(model.year, model.month) {
     let (_, p) = day_stats(model, day)
@@ -500,9 +503,20 @@ fn summary_line(model : Model) -> Html {
   }
   let net = total_price - model.deduction.to_double()
   div(class="summary") <| [
-    strong("总价格：\{fmt_num(total_price)} 元"),
-    strong("扣款：\{model.deduction} 元"),
-    strong("实发：\{fmt_num(net)} 元"),
+    strong("总价格：\{masked_fmt(model.show_salary, total_price)} 元"),
+    strong(
+      "扣款：\{masked_fmt(model.show_salary, model.deduction.to_double())} 元",
+    ),
+    strong("实发：\{masked_fmt(model.show_salary, net)} 元"),
+    button(
+      class="eye-btn",
+      on_click=emit(ToggleSalary),
+      if model.show_salary {
+        "🙈 隐藏"
+      } else {
+        "👁 显示"
+      },
+    ),
   ]
 }
 
@@ -568,6 +582,16 @@ fn fmt_num(x : Double) -> String {
 }
 
 ///|
+/// 数值隐私遮罩：未显示时输出圆点，避免旁窥工资/工时。
+fn masked_fmt(show : Bool, x : Double) -> String {
+  if show {
+    fmt_num(x)
+  } else {
+    "••••"
+  }
+}
+
+///|
 /// 格式化休息时间（整数小时去掉小数点）。
 fn fmt_rest(x : Double) -> String {
   if x == x.floor() {
@@ -587,17 +611,6 @@ fn clear_day(days : Array[@lib.DayData], day : Int) -> Array[@lib.DayData] {
       d
     }
   })
-}
-
-///|
-/// 找出第一个有记录的天（用于默认选中）。
-fn first_data_day(days : Array[@lib.DayData]) -> Int {
-  for d in days {
-    if d.clock_in != "" || d.clock_out != "" {
-      return d.day
-    }
-  }
-  1
 }
 
 ///|
