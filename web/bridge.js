@@ -1,43 +1,11 @@
-// 前端 SheetJS 桥接层：负责 xlsx 的解析与导出，暴露全局函数供 MoonBit 调用。
-// MoonBit（Rabbita）只负责 UI 与数据；Excel 文件读写全部由 SheetJS 完成。
+// 前端 SheetJS 桥接层：负责 xlsx 的导出，暴露全局函数供 MoonBit 调用。
+// MoonBit（Rabbita）只负责 UI 与数据；Excel 文件生成由 SheetJS 完成。
 // 使用 xlsx-js-style（SheetJS 的分支）：支持导出单元格样式（黑色边框线）。
 import * as XLSX from 'xlsx-js-style'
 // Capacitor 原生（Android/iOS）导出：写入缓存后用系统分享面板保存/分享
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-
-// 隐藏的文件选择框（index.html 中定义）
-const fileInput = document.getElementById('ts-file')
-
-fileInput.addEventListener('change', () => {
-  const file = fileInput.files && fileInput.files[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    try {
-      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' })
-      const ws = wb.Sheets[wb.SheetNames[0]]
-      // 行数组：[[标题块...], [表头...], [数据行...], ...]
-      const rows = XLSX.utils.sheet_to_json(ws, { header: 1 })
-      if (globalThis.__tss_on_parsed) {
-        globalThis.__tss_on_parsed(JSON.stringify(rows))
-      }
-    } catch (err) {
-      if (globalThis.__tss_on_parsed) {
-        globalThis.__tss_on_parsed('')
-      }
-    } finally {
-      fileInput.value = ''
-    }
-  }
-  reader.readAsArrayBuffer(file)
-})
-
-// 供 MoonBit 调用：触发文件选择
-globalThis.__tss_pick_file = () => {
-  fileInput.click()
-}
 
 // 导出表格样式严格遵循模板《科沐恒外包人员工时.xlsx》：
 // 全部单元格细黑边框；内容水平垂直居中（A2/A3「项目/主体名称」标签左对齐）；

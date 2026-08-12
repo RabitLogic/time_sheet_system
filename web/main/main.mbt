@@ -6,13 +6,12 @@
 using @rabbita {type Cmd, type Emit, type Html, none}
 
 ///|
-using @html {button, div, h1, input, label, nothing, p, span, strong}
+using @html {button, div, input, label, nothing, p, span, strong}
 
 ///|
 enum Msg {
-  PickTemplate
-  TemplateLoaded(String)
   Export
+  ExportTemplate
   SetName(String)
   SetProject(String)
   SetSubject(String)
@@ -31,6 +30,7 @@ enum Msg {
   ClearDay(Int)
   ToggleSalary
   ToggleRate
+  ClearStatus
 }
 
 ///|
@@ -91,7 +91,7 @@ fn initial_model() -> Model {
         rate: sheet.rate,
         deduction: sheet.deduction,
         days: empty_days(),
-        status: "已载入默认模板（仅格式）",
+        status: "",
         selected_day: 1,
       }
     Err(_) => base
@@ -112,9 +112,8 @@ fn empty_days() -> Array[@lib.DayData] {
 ///|
 fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
   let (m, cmd) = match msg {
-    PickTemplate => (model, pick_cmd(emit))
-    TemplateLoaded(json) => load_template(model, json)
     Export => export_action(model)
+    ExportTemplate => export_template_action(model)
     SetName(s) => ({ ..model, name: s }, none)
     SetProject(s) => ({ ..model, project: s }, none)
     SetSubject(s) => ({ ..model, subject: s }, none)
@@ -166,6 +165,7 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
     ClearDay(day) => ({ ..model, days: clear_day(model.days, day) }, none)
     ToggleSalary => ({ ..model, show_salary: !model.show_salary }, none)
     ToggleRate => ({ ..model, show_rate: !model.show_rate }, none)
+    ClearStatus => ({ ..model, status: "" }, none)
   }
   // 数据变更后自动持久化当前月份（导航类已自行处理读写）
   match msg {
@@ -177,11 +177,16 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
     | SetDayIn(_, _)
     | SetDayOut(_, _)
     | PickTime(_, _, _)
-    | ClearDay(_)
-    | TemplateLoaded(_) => save_current(m)
+    | ClearDay(_) => save_current(m)
     _ => ()
   }
-  (m, cmd)
+  // 状态提示（toast）3 秒后自动消失
+  if model.status != m.status && m.status != "" {
+    let delayed = @cmd.delay(emit(ClearStatus), 3000)
+    (m, @cmd.batch([cmd, delayed]))
+  } else {
+    (m, cmd)
+  }
 }
 
 ///|
@@ -205,42 +210,27 @@ fn set_day(
 }
 
 ///|
-fn pick_cmd(emit : Emit[Msg]) -> Cmd {
-  @cmd.custom_cmd(scheduler => {
-    register_parsed_callback(json => scheduler.add(emit(TemplateLoaded(json))))
-    trigger_file_pick()
-  })
-}
-
-///|
-fn load_template(model : Model, json : String) -> (Model, Cmd) {
-  if json == "" {
-    return (
-      {
-        ..model,
-        status: "读取文件失败，请确认选择了 .xlsx 模板",
-      },
-      none,
-    )
+/// 导出空白模板：不包含姓名与任何日期记录，仅保留格式（主体/工价/休息等）。
+fn export_template_action(model : Model) -> (Model, Cmd) {
+  let sheet : @lib.SheetData = {
+    name: "",
+    project: "",
+    subject: model.subject,
+    rate: model.rate,
+    deduction: 0,
+    days: empty_days(),
   }
-  match @lib.parse_template_rows(json) {
-    Ok(sheet) =>
-      (
-        {
-          ..model,
-          loaded: true,
-          name: sheet.name,
-          project: sheet.project,
-          subject: sheet.subject,
-          rate: sheet.rate,
-          deduction: sheet.deduction,
-          days: sheet.days,
-          status: "已导入模板",
-        },
-        none,
-      )
-    Err(msg) => ({ ..model, status: "解析失败：\{msg}" }, none)
+  let wb : @lib.ExportWorkbook = {
+    title: "外包人员考勤表",
+    year: model.year,
+    month: model.month,
+    rest_hours: model.rest,
+    sheets: [sheet],
   }
+  let payload = @lib.build_export_json(wb)
+  let filename = "外包人员工时模板.xlsx"
+  let cmd = @cmd.custom_cmd(_ => export_xlsx(payload, filename))
+  ({ ..model, status: "已导出模板：\{filename}" }, cmd)
 }
 
 ///|
@@ -269,47 +259,58 @@ fn export_action(model : Model) -> (Model, Cmd) {
 ///|
 fn view(model : Model, emit : Emit[Msg]) -> Html {
   div(class="app") <| [
-    header_section(emit, model),
+    topbar(emit),
     if model.loaded {
       editor_section(emit, model)
     } else {
       hint_section()
     },
+    export_fab(emit, model),
+    status_toast(model),
     time_picker_popup(emit, model),
   ]
 }
 
 ///|
-fn header_section(emit : Emit[Msg], model : Model) -> Html {
-  div(class="header") <| [
-    h1("外包人员工时记录"),
-    div(class="actions") <| [
-      button(
-        class="btn primary",
-        on_click=emit(PickTemplate),
-        "📥 导入模板",
-      ),
-      button(
-        class="btn",
-        disabled=!model.loaded,
-        on_click=emit(Export),
-        "📤 导出 Excel",
-      ),
-    ],
-    if model.status != "" {
-      p(class="status", model.status)
-    } else {
-      nothing
-    },
+
+///|
+/// 顶部细条：应用名 + 导出模板（当前月份的导出在右下角悬浮按钮）。
+fn topbar(emit : Emit[Msg]) -> Html {
+  div(class="topbar") <| [
+    span(class="app-title", "外包人员工时记录"),
+    button(
+      class="ghost-btn",
+      on_click=emit(ExportTemplate),
+      "📤 导出模板",
+    ),
   ]
+}
+
+///|
+/// 悬浮导出按钮（FAB）：独立放在右下角，常驻可及。
+fn export_fab(emit : Emit[Msg], model : Model) -> Html {
+  button(
+    class="fab",
+    disabled=!model.loaded,
+    on_click=emit(Export),
+    "📤 导出",
+  )
+}
+
+///|
+/// 底部居中状态提示（toast），3 秒后自动消失。
+fn status_toast(model : Model) -> Html {
+  if model.status != "" {
+    div(class="toast", model.status)
+  } else {
+    nothing
+  }
 }
 
 ///|
 fn hint_section() -> Html {
   div(class="hint") <| [
-    p(
-      "尚未导入模板。请点击「导入模板」，选择本项目的《科沐恒外包人员工时.xlsx》。",
-    ),
+    p("默认模板载入失败，请刷新页面重试。"),
     p(
       "工时 =（下班 − 上班）− 休息时间（默认 2 小时）；白/夜班自动识别（下班早于上班视为夜班跨天）；价格 = 工时 × 工价；实发 = 总价格 − 扣款。",
     ),
