@@ -31,6 +31,7 @@ enum Msg {
   NextMonth
   ClearDay(Int)
   ToggleSalary
+  ToggleRate
 }
 
 ///|
@@ -49,6 +50,7 @@ struct Model {
   open_picker : TimePicker?
   selected_day : Int
   show_salary : Bool
+  show_rate : Bool
 } derive(Eq)
 
 ///|
@@ -76,6 +78,7 @@ fn initial_model() -> Model {
     open_picker: None,
     selected_day: 1,
     show_salary: false,
+    show_rate: false,
   }
   match @lib.parse_template_rows(get_default_template()) {
     Ok(sheet) =>
@@ -161,6 +164,7 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
       }
     ClearDay(day) => ({ ..model, days: clear_day(model.days, day) }, none)
     ToggleSalary => ({ ..model, show_salary: !model.show_salary }, none)
+    ToggleRate => ({ ..model, show_rate: !model.show_rate }, none)
   }
 }
 
@@ -446,14 +450,29 @@ fn time_field(
 ///|
 fn info_bar(emit : Emit[Msg], model : Model) -> Html {
   div(class="info") <| [
-    field(emit, "姓名", model.name, s => SetName(s), false),
-    field(emit, "项目", model.project, s => SetProject(s), false),
-    field(emit, "主体", model.subject, s => SetSubject(s), false),
-    field(emit, "工价(元/H)", "\{model.rate}", s => SetRate(s), true),
-    field(emit, "扣款(元)", "\{model.deduction}", s => SetDeduction(s), true),
-    field(emit, "休息(时)", fmt_rest(model.rest), s => SetRest(s), false),
-    field(emit, "年份", "\{model.year}", s => SetYear(s), false),
-    field(emit, "月份", "\{model.month}", s => SetMonth(s), false),
+    field(emit, "姓名", model.name, s => SetName(s), false, true, None),
+    field(emit, "项目", model.project, s => SetProject(s), false, true, None),
+    field(emit, "主体", model.subject, s => SetSubject(s), false, true, None),
+    field(
+      emit,
+      "工价(元/H)",
+      "\{model.rate}",
+      s => SetRate(s),
+      true,
+      model.show_rate || model.show_salary,
+      Some(ToggleRate),
+    ),
+    field(
+      emit,
+      "休息(时)",
+      fmt_rest(model.rest),
+      s => SetRest(s),
+      false,
+      true,
+      None,
+    ),
+    field(emit, "年份", "\{model.year}", s => SetYear(s), false, true, None),
+    field(emit, "月份", "\{model.month}", s => SetMonth(s), false, true, None),
   ]
 }
 
@@ -464,11 +483,30 @@ fn field(
   value : String,
   mk : (String) -> Msg,
   privacy : Bool,
+  shown : Bool,
+  eye : Msg?,
 ) -> Html {
-  let input_cls = if privacy { "field-input masked" } else { "field-input" }
+  let input_cls = if privacy && !shown {
+    "field-input masked"
+  } else {
+    "field-input"
+  }
   label(class="field") <| [
     span(class="field-label", "\{label_text}"),
     input(class=input_cls, value~, on_input=emit.map(mk)),
+    match eye {
+      Some(msg) =>
+        button(
+          class="field-eye",
+          on_click=emit(msg),
+          if shown {
+            "🙈"
+          } else {
+            "👁"
+          },
+        )
+      None => nothing
+    },
   ]
 }
 
