@@ -1,0 +1,24 @@
+// 外包人员工时记录 —— 样式入口
+// 结构化组织：
+//   _variables 设计令牌（调色板 map / color() 函数 / 圆角 / 阴影 / 断点）
+//   _mixins    工具（按钮 / 悬停 / 居中 / 省略号 / 响应式 / 卡片占位符）
+//   _base     基础重置、容器、通用按钮、卡片
+//   _topbar   顶部细条
+//   _form     信息栏表单与隐私眼睛
+//   _calendar 日历视图
+//   _daydetail 选中日期详情
+//   _picker   时间选择弹窗
+//   _summary  汇总 / 徽章 / 图例
+//   _overlay  toast
+//   _responsive 移动端适配
+@use 'variables';
+@use 'mixins';
+@use 'base';
+@use 'topbar';
+@use 'form';
+@use 'calendar';
+@use 'daydetail';
+@use 'picker';
+@use 'summary';
+@use 'overlay';
+@use 'responsive';

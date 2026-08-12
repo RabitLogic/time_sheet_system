@@ -1,0 +1,62 @@
+// ===== 工具（Tools）：mixin / 占位符 =====
+@use 'variables' as *;
+
+// 按钮基础样式（供 .btn / .ghost-btn / .cal-nav-btn / .time-pick / .picker-* 复用）
+@mixin btn-base {
+  border: 1px solid color('border');
+  border-radius: $radius-sm;
+  background: color('card');
+  color: color('text');
+  cursor: pointer;
+  transition: background 0.15s, transform 0.05s;
+}
+
+// 按钮交互状态
+@mixin btn-states {
+  &:hover:not(:disabled) {
+    background: lighten(color('border'), 6%);
+  }
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+// 悬停背景（可传参，默认浅灰）
+@mixin hover-bg($bg: #f0f3f8) {
+  &:hover {
+    background: $bg;
+  }
+}
+
+// 弹性居中
+@mixin center-flex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// 单行省略
+@mixin ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// 响应式断点混入（基于 $breakpoints）
+@mixin mobile {
+  @media (max-width: map-get($breakpoints, 'mobile')) {
+    @content;
+  }
+}
+
+// 卡片占位符（.editor / .hint / .day-detail 共用）
+%card {
+  background: color('card');
+  border: 1px solid color('border');
+  border-radius: $radius;
+  box-shadow: $shadow;
+}

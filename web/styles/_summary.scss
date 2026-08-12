@@ -1,0 +1,56 @@
+// ===== 汇总 / 徽章 / 图例 =====
+@use 'variables' as *;
+@use 'mixins' as *;
+
+// 徽章配色表：名称 → (文字色, 背景色, 边框色)，用 @each 批量生成
+$badge-tones: (
+  'day': (color('day'), #ecfdf5, #a7f3d0),
+  'night': (color('night'), #f5f3ff, #ddd6fe),
+);
+
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+
+  @each $name, $tone in $badge-tones {
+    &.#{$name} {
+      color: nth($tone, 1);
+      background: nth($tone, 2);
+      border: 1px solid nth($tone, 3);
+    }
+  }
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: color('muted');
+}
+
+.summary {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid color('border');
+  font-size: 15px;
+}
+
+// 汇总区的显示/隐藏眼睛
+.eye-btn {
+  @include btn-base;
+  @include hover-bg(#f1f5f9);
+  margin-left: auto;
+  padding: 5px 14px;
+  font-size: 13px;
+}
