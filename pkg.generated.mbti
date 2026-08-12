@@ -1,0 +1,88 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "RabitLogic/time_sheet_system"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn build_export_json(ExportWorkbook) -> String
+
+pub fn day_price(Int, Int, Int, Double) -> Double
+
+pub fn days_in_month(Int, Int) -> Int
+
+pub fn excel_serial(Int, Int, Int) -> Int
+
+pub fn fmt_hhmm(Int) -> String
+
+pub fn parse_hhmm(String) -> Int?
+
+pub fn parse_int_safe(String) -> Int?
+
+pub fn parse_rest_hours(String) -> Double?
+
+pub fn parse_template_rows(String) -> Result[SheetData, String]
+
+pub fn time_fraction(Int) -> Double
+
+pub fn weekday(Int, Int, Int) -> Int
+
+pub fn work_hours(Int, Int, Double) -> Double
+
+// Errors
+
+// Types and methods
+pub(all) struct DayData {
+  day : Int
+  clock_in : String
+  clock_out : String
+} derive(Eq, @debug.Debug)
+
+pub(all) struct DayRecord {
+  day : Int
+  clock_in : Int
+  clock_out : Int
+} derive(Eq, @debug.Debug)
+
+pub(all) struct Employee {
+  name : String
+  project : String
+  subject : String
+  rate : Int
+  deduction : Int
+  records : Array[DayRecord]
+} derive(Eq)
+pub fn Employee::net_pay(Self, Double) -> Double
+pub fn Employee::record(Self, Int) -> DayRecord?
+pub fn Employee::total_hours(Self, Double) -> Double
+pub fn Employee::total_price(Self, Double) -> Double
+
+pub(all) struct ExportWorkbook {
+  title : String
+  year : Int
+  month : Int
+  rest_hours : Double
+  sheets : Array[SheetData]
+} derive(Eq)
+
+pub(all) struct SheetData {
+  name : String
+  project : String
+  subject : String
+  rate : Int
+  deduction : Int
+  days : Array[DayData]
+} derive(Eq)
+
+pub(all) struct TimeSheet {
+  year : Int
+  month : Int
+  title : String
+  rest_hours : Double
+  employees : Array[Employee]
+} derive(Eq)
+
+// Type aliases
+
+// Traits

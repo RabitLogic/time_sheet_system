@@ -1,0 +1,11 @@
+{
+  "appId": "com.rabitlogic.timesheet",
+  "appName": "外包人员工时记录",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

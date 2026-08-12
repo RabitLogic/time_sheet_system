@@ -1,0 +1,10 @@
+import {
+  "RabitLogic/time_sheet_system" @lib,
+  "moonbit-community/rabbita",
+  "moonbit-community/rabbita/html",
+  "moonbit-community/rabbita/cmd",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "js"

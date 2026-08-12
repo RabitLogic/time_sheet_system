@@ -1,0 +1,17 @@
+.DS_Store
+_build/
+target/
+target
+.mooncakes/
+.moonagent/
+web/node_modules/
+web/dist/
+web/release/
+web/android/.gradle/
+web/android/build/
+web/android/app/build/
+web/android/capacitor-cordova-android-plugins/build/
+web/android/.idea/
+web/android/local.properties
+# Copilot 环境自动生成的工作流，无需入库
+.github/workflows/

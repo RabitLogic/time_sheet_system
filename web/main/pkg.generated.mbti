@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "RabitLogic/time_sheet_system/web/main"
+
+// Values
+
+// Errors
+
+// Types and methods
+type Model derive(Eq)
+
+type Msg
+
+type ShiftType
+
+type TimePicker derive(Eq)
+
+// Type aliases
+
+// Traits
