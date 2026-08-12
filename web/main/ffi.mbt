@@ -26,3 +26,18 @@ extern "js" fn register_parsed_callback(cb : (String) -> Unit) -> Unit =
 /// 交给 bridge.js 用 SheetJS 生成并下载 xlsx
 extern "js" fn export_xlsx(payload : String, filename : String) -> Unit =
   #| (payload, filename) => { if (globalThis.__tss_export) { globalThis.__tss_export(payload, filename) } }
+
+///|
+/// 读取某年某月已保存的数据（localStorage），没有则返回空字符串。
+extern "js" fn load_month(year : Int, month : Int) -> String =
+  #| (year, month) => {
+  #|   try { return globalThis.localStorage.getItem("tss_month_" + year + "_" + month) || "" }
+  #|   catch (e) { return "" }
+  #| }
+
+///|
+/// 将某年某月的数据持久化到 localStorage（浏览器 / Electron / Android WebView 通用）。
+extern "js" fn save_month(year : Int, month : Int, json : String) -> Unit =
+  #| (year, month, json) => {
+  #|   try { globalThis.localStorage.setItem("tss_month_" + year + "_" + month, json) } catch (e) { }
+  #| }

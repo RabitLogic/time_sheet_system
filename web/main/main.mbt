@@ -17,7 +17,6 @@ enum Msg {
   SetProject(String)
   SetSubject(String)
   SetRate(String)
-  SetDeduction(String)
   SetRest(String)
   SetYear(String)
   SetMonth(String)
@@ -80,7 +79,7 @@ fn initial_model() -> Model {
     show_salary: false,
     show_rate: false,
   }
-  match @lib.parse_template_rows(get_default_template()) {
+  let model = match @lib.parse_template_rows(get_default_template()) {
     Ok(sheet) =>
       {
         ..base,
@@ -97,6 +96,8 @@ fn initial_model() -> Model {
       }
     Err(_) => base
   }
+  // 载入本月已保存的数据（若有），实现每月工时/金额持久化
+  load_month_data(model, model.year, model.month)
 }
 
 ///|
@@ -110,7 +111,7 @@ fn empty_days() -> Array[@lib.DayData] {
 
 ///|
 fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
-  match msg {
+  let (m, cmd) = match msg {
     PickTemplate => (model, pick_cmd(emit))
     TemplateLoaded(json) => load_template(model, json)
     Export => export_action(model)
@@ -119,20 +120,20 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
     SetSubject(s) => ({ ..model, subject: s }, none)
     SetRate(s) =>
       ({ ..model, rate: @lib.parse_int_safe(s).unwrap_or(model.rate) }, none)
-    SetDeduction(s) =>
-      (
-        {
-          ..model,
-          deduction: @lib.parse_int_safe(s).unwrap_or(model.deduction),
-        },
-        none,
-      )
     SetRest(s) =>
       ({ ..model, rest: @lib.parse_rest_hours(s).unwrap_or(model.rest) }, none)
     SetYear(s) =>
-      ({ ..model, year: @lib.parse_int_safe(s).unwrap_or(model.year) }, none)
+      navigate_to(
+        model,
+        @lib.parse_int_safe(s).unwrap_or(model.year),
+        model.month,
+      )
     SetMonth(s) =>
-      ({ ..model, month: @lib.parse_int_safe(s).unwrap_or(model.month) }, none)
+      navigate_to(
+        model,
+        model.year,
+        @lib.parse_int_safe(s).unwrap_or(model.month),
+      )
     SetDayIn(day, s) =>
       ({ ..model, days: set_day(model.days, day, s, false) }, none)
     SetDayOut(day, s) =>
@@ -152,20 +153,35 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
     SelectDay(day) => ({ ..model, selected_day: day }, none)
     PrevMonth =>
       if model.month == 1 {
-        ({ ..model, month: 12, year: model.year - 1, selected_day: 1 }, none)
+        navigate_to(model, model.year - 1, 12)
       } else {
-        ({ ..model, month: model.month - 1, selected_day: 1 }, none)
+        navigate_to(model, model.year, model.month - 1)
       }
     NextMonth =>
       if model.month == 12 {
-        ({ ..model, month: 1, year: model.year + 1, selected_day: 1 }, none)
+        navigate_to(model, model.year + 1, 1)
       } else {
-        ({ ..model, month: model.month + 1, selected_day: 1 }, none)
+        navigate_to(model, model.year, model.month + 1)
       }
     ClearDay(day) => ({ ..model, days: clear_day(model.days, day) }, none)
     ToggleSalary => ({ ..model, show_salary: !model.show_salary }, none)
     ToggleRate => ({ ..model, show_rate: !model.show_rate }, none)
   }
+  // 数据变更后自动持久化当前月份（导航类已自行处理读写）
+  match msg {
+    SetName(_)
+    | SetProject(_)
+    | SetSubject(_)
+    | SetRate(_)
+    | SetRest(_)
+    | SetDayIn(_, _)
+    | SetDayOut(_, _)
+    | PickTime(_, _, _)
+    | ClearDay(_)
+    | TemplateLoaded(_) => save_current(m)
+    _ => ()
+  }
+  (m, cmd)
 }
 
 ///|
@@ -627,6 +643,155 @@ fn masked_fmt(show : Bool, x : Double) -> String {
   } else {
     "••••"
   }
+}
+
+///|
+/// 将当前模型序列化为 JSON（按 年/月 持久化到 localStorage）。
+fn model_to_json(model : Model) -> String {
+  let days : Array[Json] = []
+  for d in model.days {
+    if d.clock_in != "" || d.clock_out != "" {
+      days.push(
+        Json::object(
+          Map::from_array([
+            ("day", Json::number(d.day.to_double(), repr="\{d.day}")),
+            ("clock_in", Json::string(d.clock_in)),
+            ("clock_out", Json::string(d.clock_out)),
+          ]),
+        ),
+      )
+    }
+  }
+  Json::object(
+    Map::from_array([
+      ("name", Json::string(model.name)),
+      ("project", Json::string(model.project)),
+      ("subject", Json::string(model.subject)),
+      ("rate", Json::number(model.rate.to_double(), repr="\{model.rate}")),
+      (
+        "deduction",
+        Json::number(model.deduction.to_double(), repr="\{model.deduction}"),
+      ),
+      ("rest", Json::number(model.rest)),
+      ("days", Json::array(days)),
+    ]),
+  ).stringify()
+}
+
+///|
+/// 解析 localStorage 里保存的月度数据；失败返回 None。
+/// 返回 (姓名, 项目, 主体, 工价, 扣款, 休息, 日期记录)。
+fn json_to_model(
+  json : String,
+) -> (String, String, String, Int, Int, Double, Array[@lib.DayData])? {
+  let parsed = @json.parse(json) catch { _ => return None }
+  match parsed {
+    Object(map) =>
+      Some(
+        (
+          jstr(map, "name", ""),
+          jstr(map, "project", ""),
+          jstr(map, "subject", ""),
+          jint(map, "rate", 100),
+          jint(map, "deduction", 0),
+          jdbl(map, "rest", 2.0),
+          jdays(map.get("days")),
+        ),
+      )
+    _ => None
+  }
+}
+
+///|
+fn jstr(map : Map[String, Json], key : String, fallback : String) -> String {
+  match map.get(key) {
+    Some(String(s)) => s
+    Some(Number(n, ..)) => fmt_num(n)
+    _ => fallback
+  }
+}
+
+///|
+fn jint(map : Map[String, Json], key : String, fallback : Int) -> Int {
+  match map.get(key) {
+    Some(Number(n, ..)) => n.round().to_int()
+    Some(String(s)) => @lib.parse_int_safe(s).unwrap_or(fallback)
+    _ => fallback
+  }
+}
+
+///|
+fn jdbl(map : Map[String, Json], key : String, fallback : Double) -> Double {
+  match map.get(key) {
+    Some(Number(n, ..)) => n
+    Some(String(s)) => @lib.parse_rest_hours(s).unwrap_or(fallback)
+    _ => fallback
+  }
+}
+
+///|
+fn jdays(json_days : Json?) -> Array[@lib.DayData] {
+  let days = empty_days()
+  match json_days {
+    Some(Array(arr)) =>
+      for item in arr {
+        match item {
+          Object(m) => {
+            let day = jint(m, "day", 0)
+            if day >= 1 && day <= 31 {
+              days[day - 1] = {
+                day,
+                clock_in: jstr(m, "clock_in", ""),
+                clock_out: jstr(m, "clock_out", ""),
+              }
+            } else {
+              ()
+            }
+          }
+          _ => ()
+        }
+      }
+    _ => ()
+  }
+  days
+}
+
+///|
+/// 持久化当前月份（若已加载模板）。
+fn save_current(model : Model) -> Unit {
+  if model.loaded {
+    save_month(model.year, model.month, model_to_json(model))
+  }
+}
+
+///|
+/// 载入指定年月的已保存数据；无记录时保持模板格式、清空日期。
+fn load_month_data(model : Model, year : Int, month : Int) -> Model {
+  let saved = load_month(year, month)
+  match json_to_model(saved) {
+    Some((name, project, subject, rate, deduction, rest, days)) =>
+      {
+        ..model,
+        year,
+        month,
+        name,
+        project,
+        subject,
+        rate,
+        deduction,
+        rest,
+        days,
+      }
+    None => { ..model, year, month, days: empty_days() }
+  }
+}
+
+///|
+/// 切换月份：先保存当前月，再载入目标月。
+fn navigate_to(model : Model, year : Int, month : Int) -> (Model, Cmd) {
+  save_current(model)
+  let m = load_month_data(model, year, month)
+  ({ ..m, year, month, selected_day: 1 }, none)
 }
 
 ///|
