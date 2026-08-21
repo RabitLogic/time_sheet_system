@@ -19,6 +19,11 @@ fn initial_model() -> Model {
     selected_day: 1,
     show_salary: false,
     show_rate: false,
+    checkins: [],
+    show_checkin: false,
+    selected_checkin: 0,
+    checkin_note: "",
+    checkin_kind: ClockIn,
   }
   let model = match @lib.parse_template_rows(get_default_template()) {
     Ok(sheet) =>
@@ -37,8 +42,9 @@ fn initial_model() -> Model {
       }
     Err(_) => base
   }
-  // 载入本月已保存的数据（若有），实现每月工时/金额持久化
-  load_month_data(model, model.year, model.month)
+  // 载入本月已保存的数据（若有），实现每月工时/金额持久化；同时载入本月打卡记录
+  let m = load_month_data(model, model.year, model.month)
+  { ..m, checkins: load_checkins_model(m.year, m.month) }
 }
 
 ///|

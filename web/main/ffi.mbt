@@ -31,3 +31,90 @@ extern "js" fn save_month(year : Int, month : Int, json : String) -> Unit =
   #| (year, month, json) => {
   #|   try { globalThis.localStorage.setItem("tss_month_" + year + "_" + month, json) } catch (e) { }
   #| }
+
+///|
+/// 水印打卡：优先实时相机预览（支持前后摄像头切换），失败回退文件选择。
+/// kind 为 "上班"/"下班"。完成后回调 on_done(JSON)，用户取消或失败则回调 on_cancel。
+extern "js" fn take_checkin(
+  subject : String,
+  note : String,
+  kind : String,
+  on_done : (String) -> Unit,
+  on_cancel : () -> Unit,
+) -> Unit =
+  #| (subject, note, kind, onDone, onCancel) => {
+  #|   try {
+  #|     if (globalThis.__tss_takeCheckin) {
+  #|       globalThis.__tss_takeCheckin(subject, note, kind, onDone, onCancel)
+  #|     } else {
+  #|       onCancel()
+  #|     }
+  #|   } catch (e) {
+  #|     onCancel()
+  #|   }
+  #| }
+
+///|
+/// 保存/下载一张带水印的打卡照片（浏览器下载 / Electron 另存为 / 原生分享面板）。
+extern "js" fn save_checkin_photo(data_url : String, filename : String) -> Unit =
+  #| (dataUrl, filename) => {
+  #|   try {
+  #|     if (globalThis.__tss_saveCheckinPhoto) {
+  #|       globalThis.__tss_saveCheckinPhoto(dataUrl, filename)
+  #|     }
+  #|   } catch (e) { }
+  #| }
+
+///|
+/// 保存到手机相册（原生 App 用 @capacitor-community/media，非原生退化为下载）。
+/// 完成/失败回调 on_done(是否成功)。
+extern "js" fn save_checkin_to_gallery(
+  data_url : String,
+  filename : String,
+  on_done : (Bool) -> Unit,
+) -> Unit =
+  #| (dataUrl, filename, onDone) => {
+  #|   try {
+  #|     if (globalThis.__tss_saveToGallery) {
+  #|       globalThis.__tss_saveToGallery(dataUrl, filename, onDone)
+  #|     } else {
+  #|       onDone(false)
+  #|     }
+  #|   } catch (e) {
+  #|     onDone(false)
+  #|   }
+  #| }
+
+///|
+/// 分享打卡照片到微信等（原生 App 用系统分享面板，非原生退化为下载）。
+/// 完成/失败回调 on_done(是否成功)。
+extern "js" fn share_checkin_photo(
+  data_url : String,
+  filename : String,
+  on_done : (Bool) -> Unit,
+) -> Unit =
+  #| (dataUrl, filename, onDone) => {
+  #|   try {
+  #|     if (globalThis.__tss_shareCheckinPhoto) {
+  #|       globalThis.__tss_shareCheckinPhoto(dataUrl, filename, onDone)
+  #|     } else {
+  #|       onDone(false)
+  #|     }
+  #|   } catch (e) {
+  #|     onDone(false)
+  #|   }
+  #| }
+
+///|
+/// 读取某年某月已保存的打卡记录（localStorage，JSON 数组，无记录返回 "[]"）。
+extern "js" fn load_checkins(year : Int, month : Int) -> String =
+  #| (year, month) => {
+  #|   try { return globalThis.__tss_loadCheckins(year, month) } catch (e) { return "[]" }
+  #| }
+
+///|
+/// 将某年某月的打卡记录持久化到 localStorage（含照片 base64）。
+extern "js" fn save_checkins(year : Int, month : Int, json : String) -> Unit =
+  #| (year, month, json) => {
+  #|   try { globalThis.__tss_saveCheckins(year, month, json) } catch (e) { }
+  #| }

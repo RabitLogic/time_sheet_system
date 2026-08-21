@@ -142,9 +142,20 @@ fn load_month_data(model : Model, year : Int, month : Int) -> Model {
 }
 
 ///|
-/// 切换月份：先保存当前月，再载入目标月。
+/// 切换月份：先保存当前月，再载入目标月（含打卡记录）。
 fn navigate_to(model : Model, year : Int, month : Int) -> (Model, Cmd) {
   save_current(model)
+  save_checkins(model.year, model.month, checkins_to_json(model.checkins))
   let m = load_month_data(model, year, month)
-  ({ ..m, year, month, selected_day: 1 }, none)
+  (
+    {
+      ..m,
+      year,
+      month,
+      selected_day: 1,
+      checkins: load_checkins_model(year, month),
+      selected_checkin: 0,
+    },
+    none,
+  )
 }

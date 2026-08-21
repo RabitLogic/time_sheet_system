@@ -7,4 +7,4 @@
 using @rabbita {type Cmd, type Emit, type Html, none}
 
 ///|
-using @html {button, div, input, label, nothing, p, span, strong}
+using @html {button, div, img, input, label, nothing, p, span, strong}

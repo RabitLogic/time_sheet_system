@@ -6,6 +6,10 @@ package "RabitLogic/time_sheet_system/web/main"
 // Errors
 
 // Types and methods
+type Checkin derive(Eq)
+
+type CheckinKind derive(Eq)
+
 type Model derive(Eq)
 
 type Msg

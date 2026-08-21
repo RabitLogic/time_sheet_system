@@ -1,0 +1,366 @@
+// ===== 水印打卡弹窗 =====
+@use 'variables' as *;
+@use 'mixins' as *;
+
+.checkin-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.checkin-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.checkin-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(94vw, 520px);
+  max-height: 84vh;
+  overflow-y: auto;
+  background: color('card');
+  border-radius: $radius-lg;
+  box-shadow: $shadow-lg;
+  padding: 18px;
+  z-index: 1001;
+}
+
+.checkin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+
+// 上班/下班 类型切换
+.checkin-kind {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 4px;
+  background: #eef2f7;
+  border-radius: $radius-sm;
+}
+
+.checkin-kind-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: color('muted');
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+
+  &.active {
+    background: color('card');
+    color: color('primary');
+    box-shadow: $shadow;
+  }
+}
+
+.checkin-close {
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  color: color('muted');
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: $radius-sm;
+  @include hover-bg(#f1f5f9);
+}
+
+.checkin-preview {
+  margin-bottom: 12px;
+  border: 1px solid color('border');
+  border-radius: $radius;
+  overflow: hidden;
+}
+
+.checkin-photo {
+  display: block;
+  width: 100%;
+  max-height: 46vh;
+  object-fit: contain;
+  background: #0f172a;
+}
+
+.checkin-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border-top: 1px solid color('border');
+
+  strong {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    font-size: 12px;
+    color: color('muted');
+    line-height: 1.4;
+  }
+}
+
+.checkin-meta-line,
+.checkin-item-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.checkin-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  text-align: center;
+  color: color('muted');
+  border: 1px dashed color('border');
+  border-radius: $radius;
+  margin-bottom: 12px;
+
+  .checkin-empty-icon {
+    font-size: 34px;
+  }
+
+  p {
+    font-size: 13px;
+    line-height: 1.6;
+    max-width: 340px;
+  }
+}
+
+.checkin-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.checkin-note-label {
+  font-size: 13px;
+  color: color('muted');
+  white-space: nowrap;
+}
+
+.checkin-note-input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid color('border');
+  border-radius: $radius-sm;
+  font-size: 13px;
+  color: color('text');
+
+  &:focus {
+    outline: none;
+    border-color: color('primary');
+  }
+}
+
+.checkin-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.checkin-take {
+  @include btn-base;
+  @include btn-states;
+  padding: 11px 14px;
+  font-size: 15px;
+  background: color('primary');
+  border-color: color('primary');
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: color('primary-dark');
+    border-color: color('primary-dark');
+  }
+}
+
+.checkin-actions-row {
+  display: flex;
+  gap: 8px;
+}
+
+.checkin-sub {
+  @include btn-base;
+  @include btn-states;
+  flex: 1;
+  padding: 9px 6px;
+  font-size: 13px;
+}
+
+.checkin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.checkin-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid color('border');
+  border-radius: $radius-sm;
+
+  &.selected {
+    border-color: color('primary');
+    background: lighten(color('primary'), 46%);
+  }
+}
+
+.checkin-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: $radius-sm;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.checkin-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.checkin-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    font-size: 12px;
+    color: color('muted');
+    @include ellipsis;
+  }
+}
+
+.checkin-del {
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: $radius-sm;
+  @include hover-bg(#fee2e2);
+  flex-shrink: 0;
+}
+
+// ===== 实时相机覆盖层（JS 创建，前后摄像头切换）=====
+.tss-cam-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+}
+
+.tss-cam-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.tss-cam-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.tss-cam-close {
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  @include hover-bg(rgba(255, 255, 255, 0.15));
+}
+
+.tss-cam-video {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: cover;
+  background: #000;
+}
+
+.tss-cam-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 18px 24px;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.tss-cam-flip,
+.tss-cam-gallery {
+  border: none;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 22px;
+
+  span {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.8);
+  }
+}
+
+.tss-cam-shutter {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  background: rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+}

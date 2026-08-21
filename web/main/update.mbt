@@ -57,6 +57,35 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
     ToggleSalary => ({ ..model, show_salary: !model.show_salary }, none)
     ToggleRate => ({ ..model, show_rate: !model.show_rate }, none)
     ClearStatus => ({ ..model, status: "" }, none)
+    OpenCheckin => ({ ..model, show_checkin: true, selected_checkin: 0 }, none)
+    CloseCheckin => ({ ..model, show_checkin: false }, none)
+    SetCheckinKind(k) => ({ ..model, checkin_kind: k }, none)
+    TakeCheckin => take_checkin_action(model, emit)
+    CheckinResult(json) => add_checkin(model, json)
+    CheckinCancel => ({ ..model, status: "已取消打卡" }, none)
+    SelectCheckin(i) => ({ ..model, selected_checkin: i }, none)
+    DeleteCheckin(i) => delete_checkin_action(model, i)
+    SaveCheckinPhoto => save_checkin_photo_action(model)
+    SaveCheckinToGallery => save_checkin_to_gallery_action(model, emit)
+    ShareCheckinPhoto => share_checkin_photo_action(model, emit)
+    CheckinSavedToGallery(ok) =>
+      (
+        {
+          ..model,
+          status: if ok {
+            "已保存到手机相册"
+          } else {
+            "保存到相册失败"
+          },
+        },
+        none,
+      )
+    CheckinShared(ok) =>
+      (
+        { ..model, status: if ok { "已调起分享" } else { "分享失败" } },
+        none,
+      )
+    SetCheckinNote(s) => ({ ..model, checkin_note: s }, none)
   }
   // 数据变更后自动持久化当前月份（导航类已自行处理读写）
   match msg {

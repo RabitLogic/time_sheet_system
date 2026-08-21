@@ -15,6 +15,12 @@
   letter-spacing: 0.5px;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .ghost-btn {
   @include btn-base;
   @include hover-bg;
