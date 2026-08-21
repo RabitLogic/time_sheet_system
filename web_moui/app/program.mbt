@@ -4,7 +4,11 @@
 
 ///|
 pub fn program() -> @moui.Program[Model, Msg] {
-  @moui.Program::new(init=Model::load_initial, update=update_with_effect, view~)
+  @moui.Program::new_with_environment(
+    init=Model::load_initial,
+    update=update_with_effect,
+    view=view_with_env,
+  )
 }
 
 ///|

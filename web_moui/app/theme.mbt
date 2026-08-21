@@ -100,20 +100,28 @@ pub fn border_color(color : @core.Color) -> @core.BorderStyle {
 
 ///|
 /// 白卡片容器：底色 + 1px 描边 + 12px 圆角 + 内边距（对齐 Electron 的 %card）。
+/// width > 0 时卡片填满该宽度（响应式）。
 pub fn card(
   child : @moui.View[Msg],
   background? : @core.Color,
   padding? : Double,
+  width? : Double,
 ) -> @moui.View[Msg] {
   let bg = background.unwrap_or(c_card())
   let pad = padding.unwrap_or(16.0)
-  container(
+  let w = width.unwrap_or(0.0)
+  let base = container(
     child,
     padding=pad,
     background=bg,
     corner_radius=12.0,
     border=Some(border_style()),
   )
+  if w > 0.0 {
+    base.frame(width=w)
+  } else {
+    base
+  }
 }
 
 ///|

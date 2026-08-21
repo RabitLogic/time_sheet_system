@@ -20,17 +20,30 @@ using @views {
 }
 
 ///|
-pub fn view(model : Model) -> @moui.View[Msg] {
+/// 自适应视图入口：从 ViewEnvironment 读取窗口逻辑宽度，驱动响应式布局。
+pub fn view_with_env(
+  model : Model,
+  env : @core.ViewEnvironment,
+) -> @moui.View[Msg] {
+  let width = env.viewport_size().width
+  view(model, width)
+}
+
+///|
+/// view：MoUI 声明式 UI（对应 Rabbita 版的 info/calendar/daydetail/summary）。
+/// width 为窗口逻辑宽度，用于让卡片/日历格随窗口拉伸（对齐 Electron 流式布局）。
+pub fn view(model : Model, width : Double) -> @moui.View[Msg] {
+  let content_w = (width - 48.0).max(0.0)
   let main = container(
     scroll_view(
       column(
         [
           topbar(),
           info_section(model),
-          calendar_section(model),
-          day_detail_card(model),
-          legend_section(),
-          summary_card(model),
+          calendar_section(model, content_w),
+          day_detail_card(model, content_w),
+          legend_section(content_w),
+          summary_card(model, content_w),
         ],
         spacing=14,
       ),
@@ -142,7 +155,8 @@ fn time_field(
 
 ///|
 /// 日历：月份导航 + 7 列网格（周一开头），今天/选中/有数据高亮。
-fn calendar_section(model : Model) -> @moui.View[Msg] {
+fn calendar_section(model : Model, content_w : Double) -> @moui.View[Msg] {
+  let cell_w = ((content_w - 36.0) / 7.0).max(44.0)
   column(
     [
       row(
@@ -154,14 +168,14 @@ fn calendar_section(model : Model) -> @moui.View[Msg] {
         spacing=10,
         align=@style.CrossAlign::Center,
       ),
-      calendar_grid(model),
+      calendar_grid(model, cell_w),
     ],
     spacing=10,
   )
 }
 
 ///|
-fn calendar_grid(model : Model) -> @moui.View[Msg] {
+fn calendar_grid(model : Model, cell_w : Double) -> @moui.View[Msg] {
   let cells : Array[@moui.View[Msg]] = []
   let weekday_heads = ["一", "二", "三", "四", "五", "六", "日"]
   for i in 0..<7 {
@@ -169,20 +183,20 @@ fn calendar_grid(model : Model) -> @moui.View[Msg] {
     let label = text(weekday_heads[i], align=@core.TextAlign::TextCenter)
       .caption()
       .foreground(if is_weekend { c_weekend() } else { c_muted() })
-    cells.push(container(label, width=64.0, height=28.0))
+    cells.push(container(label, width=cell_w, height=28.0))
   }
   let offset = (@lib.weekday(model.year, model.month, 1) + 6) % 7
   for _ in 0..<offset {
-    cells.push(container(empty(), width=64.0, height=48.0))
+    cells.push(container(empty(), width=cell_w, height=48.0))
   }
   for d in 1..<=@lib.days_in_month(model.year, model.month) {
-    cells.push(day_cell(model, d))
+    cells.push(day_cell(model, d, cell_w))
   }
   grid(cells, columns=7, row_spacing=6, column_spacing=6)
 }
 
 ///|
-fn day_cell(model : Model, d : Int) -> @moui.View[Msg] {
+fn day_cell(model : Model, d : Int, cell_w : Double) -> @moui.View[Msg] {
   let data = day_data(model, d)
   let has_data = data.clock_in != "" || data.clock_out != ""
   let is_sel = d == model.selected_day
@@ -226,7 +240,7 @@ fn day_cell(model : Model, d : Int) -> @moui.View[Msg] {
       align=@style.CrossAlign::Center,
       spacing=2,
     ),
-    width=64.0,
+    width=cell_w,
     height=48.0,
     background=bg,
     corner_radius=8.0,
@@ -258,7 +272,7 @@ fn shift_badge(model : Model, day : Int) -> @moui.View[Msg] {
 
 ///|
 /// 选中日期详情：日期+状态、上下班输入、工时/价格、操作按钮（对齐 Electron）。
-fn day_detail_card(model : Model) -> @moui.View[Msg] {
+fn day_detail_card(model : Model, content_w : Double) -> @moui.View[Msg] {
   let day = model.selected_day
   let d = day_data(model, day)
   let (hours, price) = day_stats(model, day)
@@ -318,12 +332,13 @@ fn day_detail_card(model : Model) -> @moui.View[Msg] {
       spacing=10,
     ),
     background=c_card_slate(),
+    width=content_w,
   )
 }
 
 ///|
 /// 白班/夜班图例（对齐 Electron 的 legend）。
-fn legend_section() -> @moui.View[Msg] {
+fn legend_section(content_w : Double) -> @moui.View[Msg] {
   card(
     row(
       [
@@ -356,15 +371,17 @@ fn legend_section() -> @moui.View[Msg] {
           spacing=4,
         ),
       ],
-      spacing=32,
+      justify=@style.MainAlign::Between,
+      align=@style.CrossAlign::Center,
     ),
     background=c_card_slate(),
+    width=content_w,
   )
 }
 
 ///|
 /// 月度汇总卡片：出勤/工时/白夜班 + 总价格/扣款/实发 + 日均（金额可隐私遮罩）。
-fn summary_card(model : Model) -> @moui.View[Msg] {
+fn summary_card(model : Model, content_w : Double) -> @moui.View[Msg] {
   let s = month_stats(model)
   let net = s.total_price - model.deduction.to_double()
   let avg = if s.worked_days > 0 {
@@ -418,6 +435,7 @@ fn summary_card(model : Model) -> @moui.View[Msg] {
       ],
       spacing=10,
     ),
+    width=content_w,
   )
 }
 

@@ -151,13 +151,13 @@ test "month stats aggregate worked days, hours, price and shifts" {
 ///|
 test "time picker dialog renders when open" {
   let runtime = @runtime.new_program_with_dimensions(
-    program=@moui.Program::new(
+    program=@moui.Program::new_with_environment(
       init=() => {
         let m = update(Model::new(), OpenPicker(1, true))
         (m, @moui.Effect::none())
       },
       update=update_with_effect,
-      view~,
+      view=view_with_env,
     ),
     width=960.0,
     height=720.0,
