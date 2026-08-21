@@ -4,7 +4,6 @@
 
 ///|
 using @views {
-  badge,
   button,
   column,
   container,
@@ -21,19 +20,23 @@ using @views {
 
 ///|
 pub fn view(model : Model) -> @moui.View[Msg] {
-  scroll_view(
-    column(
-      [
-        header(model),
-        divider(),
-        info_section(model),
-        divider(),
-        calendar_section(model),
-        day_detail_card(model),
-        summary_card(model),
-      ],
-      spacing=14,
+  container(
+    scroll_view(
+      column(
+        [
+          header(model),
+          divider(),
+          info_section(model),
+          divider(),
+          calendar_section(model),
+          day_detail_card(model),
+          summary_card(model),
+        ],
+        spacing=14,
+      ),
     ),
+    padding=24,
+    background=c_bg(),
   )
 }
 
@@ -42,11 +45,11 @@ pub fn view(model : Model) -> @moui.View[Msg] {
 fn header(model : Model) -> @moui.View[Msg] {
   row(
     [
-      text("外包人员工时记录").title(),
+      text("外包人员工时记录").title().foreground(c_text()),
       row(
         [
           arrow_btn("◀", PrevMonth),
-          text("\{model.year}年\{model.month}月").title(),
+          text("\{model.year}年\{model.month}月").title().foreground(c_text()),
           arrow_btn("▶", NextMonth),
         ],
         spacing=10,
@@ -59,13 +62,14 @@ fn header(model : Model) -> @moui.View[Msg] {
 }
 
 ///|
-/// 月份导航箭头（用 on_tap 而非 button on_click，确保语义命中与日历一致）。
+/// 月份导航箭头（ghost 风格：白底 + 描边，on_tap 确保语义命中与日历一致）。
 fn arrow_btn(label : String, msg : Msg) -> @moui.View[Msg] {
   container(
-    text(label),
+    text(label).foreground(c_muted()),
     padding=8,
-    corner_radius=6,
-    background=@core.Color::rgba(r=0.92, g=0.94, b=0.97),
+    corner_radius=8.0,
+    background=c_card(),
+    border=Some(border_style()),
   ).on_tap(msg)
 }
 
@@ -116,27 +120,10 @@ fn calendar_grid(model : Model) -> @moui.View[Msg] {
   let weekday_heads = ["一", "二", "三", "四", "五", "六", "日"]
   for i in 0..<7 {
     let is_weekend = i == 5 || i == 6
-    let head_bg = if is_weekend {
-      @core.Color::rgba(r=0.97, g=0.93, b=0.90)
-    } else {
-      @core.Color::rgba(r=0.92, g=0.94, b=0.97)
-    }
-    let label = if is_weekend {
-      text(weekday_heads[i], align=@core.TextAlign::TextCenter).foreground(
-        @core.Color::rgba(r=0.85, g=0.25, b=0.25),
-      )
-    } else {
-      text(weekday_heads[i], align=@core.TextAlign::TextCenter)
-    }
-    cells.push(
-      container(
-        label,
-        width=64.0,
-        height=32.0,
-        background=head_bg,
-        corner_radius=6.0,
-      ),
-    )
+    let label = text(weekday_heads[i], align=@core.TextAlign::TextCenter)
+      .caption()
+      .foreground(if is_weekend { c_weekend() } else { c_muted() })
+    cells.push(container(label, width=64.0, height=28.0))
   }
   let offset = (@lib.weekday(model.year, model.month, 1) + 6) % 7
   for _ in 0..<offset {
@@ -158,19 +145,27 @@ fn day_cell(model : Model, d : Int) -> @moui.View[Msg] {
     model.today.2 == d
   let wd = @lib.weekday(model.year, model.month, d)
   let is_weekend = wd == 0 || wd == 6
+  // 底色：选中 > 今天 > 周末 > 普通白（对齐 Electron 的 .cal-cell / .selected / .today）
   let bg = if is_sel {
-    @core.Color::rgba(r=0.80, g=0.88, b=1.0)
+    c_primary_light()
   } else if is_today {
-    @core.Color::rgba(r=1.0, g=0.92, b=0.75)
+    c_today_light()
   } else if is_weekend {
-    @core.Color::rgba(r=0.99, g=0.96, b=0.94)
+    @core.Color::rgba(r=0.99, g=0.98, b=0.97)
   } else {
-    @core.Color::rgba(r=1.0, g=1.0, b=1.0)
+    c_card()
   }
-  let day_label = if is_weekend && !is_sel && !is_today {
-    text("\{d}").foreground(@core.Color::rgba(r=0.85, g=0.25, b=0.25))
+  // 描边：选中用主色，其余用统一浅灰
+  let bd = if is_sel { border_color(c_primary()) } else { border_style() }
+  // 数字：今天 > 有数据 > 周末 > 普通
+  let day_label = if is_today {
+    text("\{d}").foreground(c_primary())
+  } else if has_data {
+    text("\{d}").foreground(c_primary_dark())
+  } else if is_weekend {
+    text("\{d}").foreground(c_weekend())
   } else {
-    text("\{d}")
+    text("\{d}").foreground(c_text())
   }
   container(
     column(
@@ -189,6 +184,7 @@ fn day_cell(model : Model, d : Int) -> @moui.View[Msg] {
     height=48.0,
     background=bg,
     corner_radius=8.0,
+    border=Some(bd),
   ).on_tap(SelectDay(d))
 }
 
@@ -196,8 +192,20 @@ fn day_cell(model : Model, d : Int) -> @moui.View[Msg] {
 /// 白/夜班徽章（无完整上下班时为空）。
 fn shift_badge(model : Model, day : Int) -> @moui.View[Msg] {
   match shift_of(model, day) {
-    Some(Day) => badge("白班", tone=@style.BadgeTone::Success)
-    Some(Night) => badge("夜班", tone=@style.BadgeTone::Accent)
+    Some(Day) =>
+      pill_badge(
+        "白班",
+        fg=c_day(),
+        bg=@core.Color::rgba(r=0.925, g=0.992, b=0.961),
+        bd=@core.Color::rgba(r=0.655, g=0.953, b=0.816),
+      )
+    Some(Night) =>
+      pill_badge(
+        "夜班",
+        fg=c_night(),
+        bg=@core.Color::rgba(r=0.961, g=0.953, b=1.0),
+        bd=@core.Color::rgba(r=0.867, g=0.839, b=0.996),
+      )
     None => empty()
   }
 }
@@ -208,7 +216,7 @@ fn day_detail_card(model : Model) -> @moui.View[Msg] {
   let day = model.selected_day
   let d = day_data(model, day)
   let (hours, price) = day_stats(model, day)
-  container(
+  card(
     column(
       [
         row(
@@ -231,17 +239,15 @@ fn day_detail_card(model : Model) -> @moui.View[Msg] {
         ),
         row(
           [
-            text("工时：\{fmt_num(hours)} 小时"),
-            text("价格：\{fmt_num(price)} 元"),
+            text("工时：\{fmt_num(hours)} 小时").foreground(c_text()),
+            text("价格：\{fmt_num(price)} 元").foreground(c_text()),
           ],
           spacing=24,
         ),
       ],
       spacing=10,
     ),
-    padding=16,
-    corner_radius=12,
-    background=@core.Color::rgba(r=0.98, g=0.99, b=1.0),
+    background=c_card_slate(),
   )
 }
 
@@ -255,7 +261,7 @@ fn summary_card(model : Model) -> @moui.View[Msg] {
   } else {
     "0"
   }
-  container(
+  card(
     column(
       [
         text("月度汇总").title(),
@@ -278,17 +284,14 @@ fn summary_card(model : Model) -> @moui.View[Msg] {
         ),
         row(
           [
-            text("日均工时：\{avg} h").caption(),
-            text(model.subject).caption(),
+            text("日均工时：\{avg} h").caption().foreground(c_muted()),
+            text(model.subject).caption().foreground(c_muted()),
           ],
           justify=@style.MainAlign::Between,
         ),
       ],
       spacing=10,
     ),
-    padding=16,
-    corner_radius=12,
-    background=@core.Color::rgba(r=0.98, g=0.99, b=1.0),
   )
 }
 
@@ -300,12 +303,12 @@ fn stat_item(
   highlight? : Bool,
 ) -> @moui.View[Msg] {
   let value_view = if highlight.unwrap_or(false) {
-    text(value).title().foreground(@core.Color::rgba(r=0.0, g=0.55, b=0.25))
+    text(value).title().foreground(c_day())
   } else {
-    text(value).title()
+    text(value).title().foreground(c_text())
   }
   column(
-    [text(label_text).caption(), value_view],
+    [text(label_text).caption().foreground(c_muted()), value_view],
     align=@style.CrossAlign::Center,
     spacing=2,
   )
