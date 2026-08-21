@@ -7,6 +7,7 @@ using @views {
   button,
   column,
   container,
+  dialog_host,
   divider,
   empty,
   form_field,
@@ -20,7 +21,7 @@ using @views {
 
 ///|
 pub fn view(model : Model) -> @moui.View[Msg] {
-  container(
+  let main = container(
     scroll_view(
       column(
         [
@@ -37,6 +38,11 @@ pub fn view(model : Model) -> @moui.View[Msg] {
     padding=24,
     background=c_bg(),
   )
+  match model.open_picker {
+    Some(_) =>
+      dialog_host(main, dialog=Some(time_picker_popup(model)), presented=true)
+    None => main
+  }
 }
 
 ///|
@@ -68,7 +74,7 @@ fn info_section(model : Model) -> @moui.View[Msg] {
       field("姓名", model.name, s => SetName(s), 150.0),
       field("项目", model.project, s => SetProject(s), 150.0),
       field("主体", model.subject, s => SetSubject(s), 220.0),
-      field("工价(元/H)", "\{model.rate}", s => SetRate(s), 120.0),
+      rate_field(model),
       field("休息(时)", fmt_rest(model.rest), s => SetRest(s), 100.0),
       field("年份", "\{model.year}", s => SetYear(s), 100.0),
       field("月份", "\{model.month}", s => SetMonth(s), 100.0),
@@ -91,6 +97,46 @@ fn field(
     label=label_text,
     child=text_field(value, on_input=mk, width~),
     width=width + 30.0,
+  )
+}
+
+///|
+/// 工价字段：隐私遮罩 + 眼睛切换（对齐 Electron 的 工价 eye）。
+fn rate_field(model : Model) -> @moui.View[Msg] {
+  let shown = model.show_rate || model.show_salary
+  row(
+    [
+      field(
+        "工价(元/H)",
+        masked_int(shown, model.rate),
+        s => SetRate(s),
+        120.0,
+      ),
+      eye_btn(ToggleRate, shown),
+    ],
+    spacing=4,
+    align=@style.CrossAlign::End,
+  )
+}
+
+///|
+/// 眼睛切换按钮：显示时 🙈，隐藏时 👁。
+fn eye_btn(msg : Msg, shown : Bool) -> @moui.View[Msg] {
+  button(if shown { "🙈" } else { "👁" }, on_click=msg)
+}
+
+///|
+/// 时间输入字段：输入框 + 🕒 快捷选择按钮。
+fn time_field(
+  label_text : String,
+  value : String,
+  mk : (String) -> Msg,
+  open : Msg,
+) -> @moui.View[Msg] {
+  row(
+    [field(label_text, value, mk, 120.0), button("🕒", on_click=open)],
+    spacing=4,
+    align=@style.CrossAlign::End,
   )
 }
 
@@ -235,15 +281,29 @@ fn day_detail_card(model : Model) -> @moui.View[Msg] {
         ),
         row(
           [
-            field("上班时间", d.clock_in, s => SetDayIn(day, s), 120.0),
-            field("下班时间", d.clock_out, s => SetDayOut(day, s), 120.0),
+            time_field(
+              "上班时间",
+              d.clock_in,
+              s => SetDayIn(day, s),
+              OpenPicker(day, false),
+            ),
+            time_field(
+              "下班时间",
+              d.clock_out,
+              s => SetDayOut(day, s),
+              OpenPicker(day, true),
+            ),
           ],
           spacing=20,
         ),
         row(
           [
-            text("工时：\{fmt_num(hours)} 小时").foreground(c_text()),
-            text("价格：\{fmt_num(price)} 元").foreground(c_text()),
+            text("工时：\{masked_fmt(model.show_salary, hours)} 小时").foreground(
+              c_text(),
+            ),
+            text("价格：\{masked_fmt(model.show_salary, price)} 元").foreground(
+              c_text(),
+            ),
           ],
           spacing=24,
         ),
@@ -303,7 +363,7 @@ fn legend_section() -> @moui.View[Msg] {
 }
 
 ///|
-/// 月度汇总卡片：出勤/工时/白夜班 + 应发/扣款/实发 + 日均。
+/// 月度汇总卡片：出勤/工时/白夜班 + 总价格/扣款/实发 + 日均（金额可隐私遮罩）。
 fn summary_card(model : Model) -> @moui.View[Msg] {
   let s = month_stats(model)
   let net = s.total_price - model.deduction.to_double()
@@ -327,9 +387,16 @@ fn summary_card(model : Model) -> @moui.View[Msg] {
         divider(),
         row(
           [
-            stat_item("总价格", "\{fmt_num(s.total_price)} 元"),
+            stat_item(
+              "总价格",
+              masked_fmt(model.show_salary, s.total_price) + " 元",
+            ),
             deduction_field(model),
-            stat_item("实发", "\{fmt_num(net)} 元", highlight=true),
+            stat_item(
+              "实发",
+              masked_fmt(model.show_salary, net) + " 元",
+              highlight=true,
+            ),
           ],
           justify=@style.MainAlign::Between,
         ),
@@ -337,6 +404,14 @@ fn summary_card(model : Model) -> @moui.View[Msg] {
           [
             text("日均工时：\{avg} h").caption().foreground(c_muted()),
             text(model.subject).caption().foreground(c_muted()),
+            button(
+              if model.show_salary {
+                "🙈 隐藏"
+              } else {
+                "👁 显示"
+              },
+              on_click=ToggleSalary,
+            ),
           ],
           justify=@style.MainAlign::Between,
         ),
@@ -344,6 +419,67 @@ fn summary_card(model : Model) -> @moui.View[Msg] {
       spacing=10,
     ),
   )
+}
+
+///|
+/// 常用上下班时间（白班/夜班常见时间点，对齐 Electron 的时间快捷项）。
+fn time_options() -> Array[String] {
+  [
+    "00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "07:30",
+    "08:00", "08:30", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00",
+    "16:00", "17:00", "17:30", "18:00", "19:00", "20:00", "20:30", "21:00", "22:00",
+    "23:00",
+  ]
+}
+
+///|
+/// 时间选择弹窗面板（由 dialog_host 居中 + 半透明遮罩呈现）。
+fn time_picker_popup(model : Model) -> @moui.View[Msg] {
+  match model.open_picker {
+    Some(p) =>
+      container(
+        column(
+          [
+            row(
+              [
+                text(
+                  if p.is_out {
+                    "选择下班时间"
+                  } else {
+                    "选择上班时间"
+                  },
+                ).title(),
+                button("✕", on_click=ClosePicker),
+              ],
+              justify=@style.MainAlign::Between,
+              align=@style.CrossAlign::Center,
+            ),
+            grid(
+              time_options().map(t => {
+                container(
+                  text(t, align=@core.TextAlign::TextCenter),
+                  width=76.0,
+                  height=38.0,
+                  corner_radius=6.0,
+                  background=c_card(),
+                  border=Some(border_style()),
+                ).on_tap(PickTime(p.day, p.is_out, t))
+              }),
+              columns=4,
+              row_spacing=8,
+              column_spacing=8,
+            ),
+            button("🗑 清除时间", on_click=PickTime(p.day, p.is_out, "")),
+          ],
+          spacing=14,
+        ),
+        padding=20,
+        background=c_card(),
+        corner_radius=12.0,
+        border=Some(border_style()),
+      )
+    None => empty()
+  }
 }
 
 ///|
@@ -372,7 +508,7 @@ fn deduction_field(model : Model) -> @moui.View[Msg] {
     [
       text("扣款").caption().foreground(c_muted()),
       text_field(
-        "\{model.deduction}",
+        masked_int(model.show_salary, model.deduction),
         on_input=s => SetDeduction(s),
         width=64.0,
       ),

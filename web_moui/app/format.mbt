@@ -25,6 +25,26 @@ pub fn fmt_rest(x : Double) -> String {
 }
 
 ///|
+/// 数值隐私遮罩：未显示时输出圆点（对齐 Electron 的 masked_fmt）。
+pub fn masked_fmt(show : Bool, x : Double) -> String {
+  if show {
+    fmt_num(x)
+  } else {
+    "••••"
+  }
+}
+
+///|
+/// 整数隐私遮罩（工价/扣款）。
+pub fn masked_int(show : Bool, n : Int) -> String {
+  if show {
+    "\{n}"
+  } else {
+    "••••"
+  }
+}
+
+///|
 /// 取某天的数据（无记录返回空）。
 pub fn day_data(model : Model, day : Int) -> @lib.DayData {
   for d in model.days {

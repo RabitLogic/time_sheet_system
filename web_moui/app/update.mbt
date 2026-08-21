@@ -32,6 +32,12 @@ pub fn update(model : Model, msg : Msg) -> Model {
     NextMonth => next_month(model)
     ClearDay(day) => { ..model, days: clear_day(model.days, day) }
     CopyPrevDay(day) => { ..model, days: copy_prev_day(model.days, day) }
+    ToggleRate => { ..model, show_rate: !model.show_rate }
+    ToggleSalary => { ..model, show_salary: !model.show_salary }
+    OpenPicker(day, is_out) => { ..model, open_picker: Some({ day, is_out }) }
+    ClosePicker => { ..model, open_picker: None }
+    PickTime(day, is_out, t) =>
+      { ..model, days: set_day(model.days, day, t, is_out), open_picker: None }
   }
 }
 
@@ -84,7 +90,8 @@ fn should_save(msg : Msg) -> Bool {
     | SetDayIn(_, _)
     | SetDayOut(_, _)
     | ClearDay(_)
-    | CopyPrevDay(_) => true
+    | CopyPrevDay(_)
+    | PickTime(_, _, _) => true
     _ => false
   }
 }
@@ -203,5 +210,8 @@ pub fn Model::new() -> Model {
     days: empty_days(),
     selected_day: 1,
     today: (0, 0, 0),
+    show_rate: false,
+    show_salary: false,
+    open_picker: None,
   }
 }

@@ -77,6 +77,33 @@ test "copy prev day fills times from nearest earlier day with data" {
 }
 
 ///|
+test "privacy masking toggles rate and salary" {
+  let m = update(Model::new(), ToggleSalary)
+  assert_eq(m.show_salary, true)
+  assert_eq(masked_fmt(true, 800.0), "800")
+  assert_eq(masked_fmt(false, 800.0), "••••")
+  assert_eq(masked_int(true, 100), "100")
+  assert_eq(masked_int(false, 100), "••••")
+  let m2 = update(update(m, ToggleRate), ToggleSalary)
+  assert_eq(m2.show_rate, true)
+  assert_eq(m2.show_salary, false)
+}
+
+///|
+test "time picker opens, picks and clears" {
+  let m1 = update(Model::new(), OpenPicker(5, true))
+  assert_eq(m1.open_picker, Some({ day: 5, is_out: true }))
+  let m2 = update(m1, PickTime(5, true, "18:00"))
+  assert_eq(m2.open_picker, None)
+  assert_eq(day_data(m2, 5).clock_out, "18:00")
+  let m3 = update(m2, OpenPicker(5, false))
+  let m4 = update(m3, PickTime(5, false, ""))
+  assert_eq(m4.open_picker, None)
+  assert_eq(day_data(m4, 5).clock_in, "")
+  assert_eq(update(m4, ClosePicker).open_picker, None)
+}
+
+///|
 test "month stats aggregate worked days, hours, price and shifts" {
   let m1 = update(
     update(Model::new(), SetDayIn(5, "08:00")),

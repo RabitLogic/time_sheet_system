@@ -17,6 +17,9 @@ pub struct Model {
   days : Array[@lib.DayData]
   selected_day : Int
   today : (Int, Int, Int)
+  show_rate : Bool
+  show_salary : Bool
+  open_picker : TimePicker?
 } derive(Eq)
 
 ///|
@@ -37,6 +40,11 @@ pub(all) enum Msg {
   NextMonth
   ClearDay(Int)
   CopyPrevDay(Int)
+  ToggleRate
+  ToggleSalary
+  OpenPicker(Int, Bool)
+  ClosePicker
+  PickTime(Int, Bool, String)
 }
 
 ///|
@@ -54,4 +62,11 @@ pub(all) struct MonthStats {
   total_price : Double
   day_shift : Int
   night_shift : Int
+} derive(Eq, Debug)
+
+///|
+/// 时间选择弹窗状态（选中日 + 上/下班）。
+pub(all) struct TimePicker {
+  day : Int
+  is_out : Bool
 } derive(Eq, Debug)
