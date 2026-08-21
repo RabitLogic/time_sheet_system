@@ -58,6 +58,46 @@ test "shift badge detects day and night shifts" {
 }
 
 ///|
+test "copy prev day fills times from nearest earlier day with data" {
+  let m1 = update(
+    update(Model::new(), SetDayIn(3, "08:00")),
+    SetDayOut(3, "17:00"),
+  )
+  let m2 = update(m1, CopyPrevDay(10))
+  let d10 = day_data(m2, 10)
+  assert_eq(d10.clock_in, "08:00")
+  assert_eq(d10.clock_out, "17:00")
+  // 无前置数据时保持不变
+  let m3 = update(Model::new(), CopyPrevDay(5))
+  assert_eq(day_data(m3, 5).clock_in, "")
+  // 复制后可直接计算工时/价格
+  let (h, p) = day_stats(m2, 10)
+  assert_eq(h, 7.0)
+  assert_eq(p, 700.0)
+}
+
+///|
+test "month stats aggregate worked days, hours, price and shifts" {
+  let m1 = update(
+    update(Model::new(), SetDayIn(5, "08:00")),
+    SetDayOut(5, "18:00"),
+  )
+  let m2 = update(update(m1, SetDayIn(6, "20:00")), SetDayOut(6, "04:00"))
+  let s = month_stats(m2)
+  assert_eq(s.worked_days, 2)
+  assert_eq(s.day_shift, 1)
+  assert_eq(s.night_shift, 1)
+  // 08:00-18:00（休 2h）= 8h；20:00-04:00（跨天，休 2h）= 6h；100 元/h
+  assert_eq(s.total_hours, 14.0)
+  assert_eq(s.total_price, 1400.0)
+  // 无出勤时全为 0
+  let empty = month_stats(Model::new())
+  assert_eq(empty.worked_days, 0)
+  assert_eq(empty.total_hours, 0.0)
+  assert_eq(empty.total_price, 0.0)
+}
+
+///|
 test "runtime renders app chrome" {
   let runtime = @runtime.new_program_with_dimensions(
     program=program(),
@@ -68,7 +108,8 @@ test "runtime renders app chrome" {
   assert_true(has_text(cmds, "外包人员工时记录"))
   assert_true(has_text(cmds, "2026年8月"))
   assert_true(has_text(cmds, "日历"))
-  assert_true(has_text(cmds, "总价格"))
+  assert_true(has_text(cmds, "月度汇总"))
+  assert_true(has_text(cmds, "实发"))
 }
 
 ///|

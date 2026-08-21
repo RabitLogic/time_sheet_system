@@ -72,3 +72,34 @@ pub fn parse_today(s : String) -> (Int, Int, Int) {
     (0, 0, 0)
   }
 }
+
+///|
+/// 汇总当月：出勤天数、总工时、总价格、白/夜班天数。
+pub fn month_stats(model : Model) -> MonthStats {
+  let mut worked = 0
+  let mut hours = 0.0
+  let mut price = 0.0
+  let mut ds = 0
+  let mut ns = 0
+  for d in 1..<=@lib.days_in_month(model.year, model.month) {
+    let dd = day_data(model, d)
+    if dd.clock_in != "" || dd.clock_out != "" {
+      worked = worked + 1
+      let (h, p) = day_stats(model, d)
+      hours = hours + h
+      price = price + p
+      match shift_of(model, d) {
+        Some(Day) => ds = ds + 1
+        Some(Night) => ns = ns + 1
+        None => ()
+      }
+    }
+  }
+  {
+    worked_days: worked,
+    total_hours: hours,
+    total_price: price,
+    day_shift: ds,
+    night_shift: ns,
+  }
+}

@@ -36,6 +36,7 @@ pub(all) enum Msg {
   PrevMonth
   NextMonth
   ClearDay(Int)
+  CopyPrevDay(Int)
 }
 
 ///|
@@ -43,4 +44,14 @@ pub(all) enum Msg {
 pub(all) enum ShiftType {
   Day
   Night
+} derive(Eq, Debug)
+
+///|
+/// 月度统计：出勤天数、总工时、总价格、白/夜班天数。
+pub(all) struct MonthStats {
+  worked_days : Int
+  total_hours : Double
+  total_price : Double
+  day_shift : Int
+  night_shift : Int
 } derive(Eq, Debug)

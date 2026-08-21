@@ -31,6 +31,7 @@ pub fn update(model : Model, msg : Msg) -> Model {
     PrevMonth => prev_month(model)
     NextMonth => next_month(model)
     ClearDay(day) => { ..model, days: clear_day(model.days, day) }
+    CopyPrevDay(day) => { ..model, days: copy_prev_day(model.days, day) }
   }
 }
 
@@ -82,7 +83,8 @@ fn should_save(msg : Msg) -> Bool {
     | SetDeduction(_)
     | SetDayIn(_, _)
     | SetDayOut(_, _)
-    | ClearDay(_) => true
+    | ClearDay(_)
+    | CopyPrevDay(_) => true
     _ => false
   }
 }
@@ -116,6 +118,28 @@ fn clear_day(days : Array[@lib.DayData], day : Int) -> Array[@lib.DayData] {
       d
     }
   })
+}
+
+///|
+/// 把最近一个有数据的日期（早于 day）的上下班时间复制到 day。
+fn copy_prev_day(days : Array[@lib.DayData], day : Int) -> Array[@lib.DayData] {
+  let mut src : @lib.DayData? = None
+  for d in days {
+    if d.day < day && (d.clock_in != "" || d.clock_out != "") {
+      src = Some(d)
+    }
+  }
+  match src {
+    Some(s) =>
+      days.map(d => {
+        if d.day == day {
+          { day: d.day, clock_in: s.clock_in, clock_out: s.clock_out }
+        } else {
+          d
+        }
+      })
+    None => days
+  }
 }
 
 ///|
