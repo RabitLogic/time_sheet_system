@@ -1,0 +1,46 @@
+///|
+/// MoUI 重构原型：模型与消息。
+/// 结构与 Rabbita 版一致，计算复用根包 @lib（平台中立、已有测试）。
+
+///|
+/// 月度工时编辑状态。
+pub struct Model {
+  loaded : Bool
+  year : Int
+  month : Int
+  name : String
+  project : String
+  subject : String
+  rate : Int
+  deduction : Int
+  rest : Double
+  days : Array[@lib.DayData]
+  selected_day : Int
+  today : (Int, Int, Int)
+} derive(Eq)
+
+///|
+/// 所有用户动作。
+pub(all) enum Msg {
+  SetName(String)
+  SetProject(String)
+  SetSubject(String)
+  SetRate(String)
+  SetRest(String)
+  SetDeduction(String)
+  SetYear(String)
+  SetMonth(String)
+  SetDayIn(Int, String)
+  SetDayOut(Int, String)
+  SelectDay(Int)
+  PrevMonth
+  NextMonth
+  ClearDay(Int)
+}
+
+///|
+/// 白班 / 夜班（下班早于上班视为夜班跨天）。
+pub(all) enum ShiftType {
+  Day
+  Night
+} derive(Eq, Debug)

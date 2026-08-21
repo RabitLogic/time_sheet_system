@@ -27,4 +27,7 @@ description = "外包人员工时记录系统 - 基于 MoonBit + Rabbita 的 Web
 
 import {
   "moonbit-community/rabbita@0.14.2",
+  "wzzc-dev/moui@0.1.9",
+  "wzzc-dev/moui_web_renderer@0.1.9",
+  "wzzc-dev/moui_skia_renderer@0.1.9",
 }

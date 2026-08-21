@@ -1,0 +1,10 @@
+import {
+  "RabitLogic/time_sheet_system/web_moui/app",
+  "wzzc-dev/moui/backend/linux" @linux_backend,
+  "wzzc-dev/moui/runtime",
+  "wzzc-dev/moui_skia_renderer" @render_skia,
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")

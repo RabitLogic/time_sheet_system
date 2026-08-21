@@ -1,0 +1,74 @@
+///|
+/// 格式化与数据读取辅助（复用 @lib 计算）。
+
+///|
+pub fn pad2(n : Int) -> String {
+  n.to_string().pad_start(2, '0')
+}
+
+///|
+pub fn fmt_num(x : Double) -> String {
+  if x == x.floor() {
+    "\{x.to_int64()}"
+  } else {
+    "\{x}"
+  }
+}
+
+///|
+pub fn fmt_rest(x : Double) -> String {
+  if x == x.floor() {
+    "\{x.to_int()}"
+  } else {
+    "\{x}"
+  }
+}
+
+///|
+/// 取某天的数据（无记录返回空）。
+pub fn day_data(model : Model, day : Int) -> @lib.DayData {
+  for d in model.days {
+    if d.day == day {
+      return d
+    }
+  }
+  { day, clock_in: "", clock_out: "" }
+}
+
+///|
+/// 某天的工时与价格。
+pub fn day_stats(model : Model, day : Int) -> (Double, Double) {
+  let d = day_data(model, day)
+  match (@lib.parse_hhmm(d.clock_in), @lib.parse_hhmm(d.clock_out)) {
+    (Some(cin), Some(cout)) =>
+      (
+        @lib.work_hours(cin, cout, model.rest),
+        @lib.day_price(cin, cout, model.rate, model.rest),
+      )
+    _ => (0.0, 0.0)
+  }
+}
+
+///|
+/// 白/夜班：下班早于上班视为夜班（跨天）。
+pub fn shift_of(model : Model, day : Int) -> ShiftType? {
+  let d = day_data(model, day)
+  match (@lib.parse_hhmm(d.clock_in), @lib.parse_hhmm(d.clock_out)) {
+    (Some(cin), Some(cout)) => if cout < cin { Some(Night) } else { Some(Day) }
+    _ => None
+  }
+}
+
+///|
+/// 解析 "YYYY-MM-DD" 为 (年, 月, 日)；失败返回 (0,0,0)。
+pub fn parse_today(s : String) -> (Int, Int, Int) {
+  let parts = s.split("-").to_array()
+  if parts.length() == 3 {
+    let y = @lib.parse_int_safe(parts[0].to_owned()).unwrap_or(0)
+    let m = @lib.parse_int_safe(parts[1].to_owned()).unwrap_or(0)
+    let d = @lib.parse_int_safe(parts[2].to_owned()).unwrap_or(0)
+    (y, m, d)
+  } else {
+    (0, 0, 0)
+  }
+}
