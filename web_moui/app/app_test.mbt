@@ -102,6 +102,18 @@ test "time options cover whole and half hours" {
 }
 
 ///|
+test "picker target locates field value or defaults" {
+  let m = update(
+    update(Model::new(), OpenPicker(5, false)),
+    PickTime(5, false, "08:30"),
+  )
+  assert_eq(picker_target_minutes(m, { day: 5, is_out: false }), 510)
+  // 空字段且无当前时间（native get_now 为空）→ 默认：上班 08:00、下班 18:00
+  assert_eq(picker_target_minutes(Model::new(), { day: 5, is_out: false }), 480)
+  assert_eq(picker_target_minutes(Model::new(), { day: 5, is_out: true }), 1080)
+}
+
+///|
 test "time picker opens, picks and clears" {
   let m1 = update(Model::new(), OpenPicker(5, true))
   assert_eq(m1.open_picker, Some({ day: 5, is_out: true }))
@@ -134,6 +146,26 @@ test "month stats aggregate worked days, hours, price and shifts" {
   assert_eq(empty.worked_days, 0)
   assert_eq(empty.total_hours, 0.0)
   assert_eq(empty.total_price, 0.0)
+}
+
+///|
+test "time picker dialog renders when open" {
+  let runtime = @runtime.new_program_with_dimensions(
+    program=@moui.Program::new(
+      init=() => {
+        let m = update(Model::new(), OpenPicker(1, true))
+        (m, @moui.Effect::none())
+      },
+      update=update_with_effect,
+      view~,
+    ),
+    width=960.0,
+    height=720.0,
+  )
+  let cmds = runtime.draw_commands()
+  assert_true(has_text(cmds, "选择下班时间"))
+  assert_true(has_text(cmds, "18:00"))
+  assert_true(has_text(cmds, "23:30"))
 }
 
 ///|

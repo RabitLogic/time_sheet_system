@@ -435,9 +435,44 @@ pub fn time_options() -> Array[String] {
 
 ///|
 /// 时间选择弹窗面板（由 dialog_host 居中 + 半透明遮罩呈现）。
+/// 打开时自动滚动定位到当前值/当前时间并高亮（滚动定位）。
 fn time_picker_popup(model : Model) -> @moui.View[Msg] {
   match model.open_picker {
-    Some(p) =>
+    Some(p) => {
+      let opts = time_options()
+      let target = picker_target_minutes(model, p)
+      let idx = target / 30
+      let idx = if idx < 0 {
+        0
+      } else if idx > opts.length() - 1 {
+        opts.length() - 1
+      } else {
+        idx
+      }
+      let target_row = idx / 6
+      let offset_y = (target_row.to_double() * 46.0 - 120.0).max(0.0)
+      let req_id = p.day * 2 + (if p.is_out { 1 } else { 0 })
+      let cells : Array[@moui.View[Msg]] = []
+      for i in 0..<opts.length() {
+        let t = opts[i]
+        let is_cur = i == idx
+        cells.push(
+          container(
+            text(t, align=@core.TextAlign::TextCenter),
+            width=76.0,
+            height=38.0,
+            corner_radius=6.0,
+            background=if is_cur { c_primary_light() } else { c_card() },
+            border=Some(
+              if is_cur {
+                border_color(c_primary())
+              } else {
+                border_style()
+              },
+            ),
+          ).on_tap(PickTime(p.day, p.is_out, t)),
+        )
+      }
       container(
         column(
           [
@@ -455,20 +490,13 @@ fn time_picker_popup(model : Model) -> @moui.View[Msg] {
               justify=@style.MainAlign::Between,
               align=@style.CrossAlign::Center,
             ),
-            grid(
-              time_options().map(t => {
-                container(
-                  text(t, align=@core.TextAlign::TextCenter),
-                  width=76.0,
-                  height=38.0,
-                  corner_radius=6.0,
-                  background=c_card(),
-                  border=Some(border_style()),
-                ).on_tap(PickTime(p.day, p.is_out, t))
-              }),
-              columns=6,
-              row_spacing=8,
-              column_spacing=8,
+            scroll_view(
+              grid(cells, columns=6, row_spacing=8, column_spacing=8),
+              height=240.0,
+              request=@core.ScrollRequest::new(
+                id=req_id,
+                offset=@core.Point::new(x=0.0, y=offset_y),
+              ),
             ),
             button("🗑 清除时间", on_click=PickTime(p.day, p.is_out, "")),
           ],
@@ -479,7 +507,23 @@ fn time_picker_popup(model : Model) -> @moui.View[Msg] {
         corner_radius=12.0,
         border=Some(border_style()),
       )
+    }
     None => empty()
+  }
+}
+
+///|
+/// 选择器定位目标（分钟）：优先字段当前值，否则当前墙钟时间，再否则按上/下班默认。
+pub fn picker_target_minutes(model : Model, p : TimePicker) -> Int {
+  let d = day_data(model, p.day)
+  let s = if p.is_out { d.clock_out } else { d.clock_in }
+  match @lib.parse_hhmm(s) {
+    Some(min) => min
+    None =>
+      match @lib.parse_hhmm(get_now_host()) {
+        Some(min) => min
+        None => if p.is_out { 18 * 60 } else { 8 * 60 }
+      }
   }
 }
 

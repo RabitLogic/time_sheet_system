@@ -114,6 +114,10 @@
             d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
           return tsPut(s);
         },
+        get_now() {
+          const d = new Date();
+          return tsPut(pad2(d.getHours()) + ":" + pad2(d.getMinutes()));
+        },
         load_month(year, month) {
           try {
             return tsPut(

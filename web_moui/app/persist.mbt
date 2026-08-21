@@ -41,6 +41,10 @@ extern "wasm" fn ts_get_today_id() -> Int = "moui_timesheet" "get_today"
 
 ///|
 #cfg(target="wasm-gc")
+extern "wasm" fn ts_get_now_id() -> Int = "moui_timesheet" "get_now"
+
+///|
+#cfg(target="wasm-gc")
 extern "wasm" fn ts_load_month_id(year : Int, month : Int) -> Int = "moui_timesheet" "load_month"
 
 ///|
@@ -87,6 +91,12 @@ fn get_today_host() -> String {
 
 ///|
 #cfg(target="wasm-gc")
+fn get_now_host() -> String {
+  from_web_id(ts_get_now_id())
+}
+
+///|
+#cfg(target="wasm-gc")
 fn load_month_host(year : Int, month : Int) -> String {
   from_web_id(ts_load_month_id(year, month))
 }
@@ -100,6 +110,12 @@ fn save_month_host(year : Int, month : Int, json : String) -> Unit {
 ///|
 #cfg(target="native")
 fn get_today_host() -> String {
+  ""
+}
+
+///|
+#cfg(target="native")
+fn get_now_host() -> String {
   ""
 }
 
