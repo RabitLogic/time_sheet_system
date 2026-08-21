@@ -37,6 +37,7 @@ pub fn view_with_env(
 /// width 为窗口逻辑宽度，用于让卡片/日历格随窗口拉伸（对齐 Electron 流式布局）。
 pub fn view(model : Model, width : Double, height : Double) -> @moui.View[Msg] {
   let content_w = (width - 48.0).max(0.0)
+  let content_h = (height - 48.0).max(0.0)
   let main = container(
     scroll_view(
       column(
@@ -50,6 +51,9 @@ pub fn view(model : Model, width : Double, height : Double) -> @moui.View[Msg] {
         ],
         spacing=14,
       ),
+      width=content_w,
+      height=content_h,
+      shows_indicator=true,
     ),
     padding=24,
     background=c_bg(),
