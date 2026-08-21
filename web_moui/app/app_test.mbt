@@ -90,6 +90,18 @@ test "privacy masking toggles rate and salary" {
 }
 
 ///|
+test "time options cover whole and half hours" {
+  let opts = time_options()
+  assert_eq(opts.length(), 48)
+  assert_true(opts.contains("00:00"))
+  assert_true(opts.contains("08:30"))
+  assert_true(opts.contains("12:30"))
+  assert_true(opts.contains("18:30"))
+  assert_true(opts.contains("23:30"))
+  assert_true(opts.contains("23:00"))
+}
+
+///|
 test "time picker opens, picks and clears" {
   let m1 = update(Model::new(), OpenPicker(5, true))
   assert_eq(m1.open_picker, Some({ day: 5, is_out: true }))

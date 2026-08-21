@@ -422,14 +422,15 @@ fn summary_card(model : Model) -> @moui.View[Msg] {
 }
 
 ///|
-/// 常用上下班时间（白班/夜班常见时间点，对齐 Electron 的时间快捷项）。
-fn time_options() -> Array[String] {
-  [
-    "00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "07:30",
-    "08:00", "08:30", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00",
-    "16:00", "17:00", "17:30", "18:00", "19:00", "20:00", "20:30", "21:00", "22:00",
-    "23:00",
-  ]
+/// 常用上下班时间：整点 + 半点（00:00 ~ 23:30，共 48 个）。
+pub fn time_options() -> Array[String] {
+  let opts : Array[String] = []
+  for h in 0..<24 {
+    for m in [0, 30] {
+      opts.push("\{pad2(h)}:\{pad2(m)}")
+    }
+  }
+  opts
 }
 
 ///|
@@ -465,7 +466,7 @@ fn time_picker_popup(model : Model) -> @moui.View[Msg] {
                   border=Some(border_style()),
                 ).on_tap(PickTime(p.day, p.is_out, t))
               }),
-              columns=4,
+              columns=6,
               row_spacing=8,
               column_spacing=8,
             ),
