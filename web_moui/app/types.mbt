@@ -20,6 +20,7 @@ pub struct Model {
   show_rate : Bool
   show_salary : Bool
   open_picker : TimePicker?
+  toast : String?
 } derive(Eq)
 
 ///|
@@ -45,6 +46,8 @@ pub(all) enum Msg {
   OpenPicker(Int, Bool)
   ClosePicker
   PickTime(Int, Bool, String)
+  ShowToast(String)
+  DismissToast
 }
 
 ///|

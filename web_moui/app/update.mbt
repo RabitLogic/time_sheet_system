@@ -38,6 +38,8 @@ pub fn update(model : Model, msg : Msg) -> Model {
     ClosePicker => { ..model, open_picker: None }
     PickTime(day, is_out, t) =>
       { ..model, days: set_day(model.days, day, t, is_out), open_picker: None }
+    ShowToast(msg) => { ..model, toast: Some(msg) }
+    DismissToast => { ..model, toast: None }
   }
 }
 
@@ -213,5 +215,6 @@ pub fn Model::new() -> Model {
     show_rate: false,
     show_salary: false,
     open_picker: None,
+    toast: None,
   }
 }

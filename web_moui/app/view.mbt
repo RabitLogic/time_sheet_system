@@ -12,11 +12,13 @@ using @views {
   empty,
   form_field,
   grid,
+  overlay,
   presence_dot,
   row,
   scroll_view,
   text,
   text_field,
+  toast,
 }
 
 ///|
@@ -26,13 +28,14 @@ pub fn view_with_env(
   env : @core.ViewEnvironment,
 ) -> @moui.View[Msg] {
   let width = env.viewport_size().width
-  view(model, width)
+  let height = env.viewport_size().height
+  view(model, width, height)
 }
 
 ///|
 /// view：MoUI 声明式 UI（对应 Rabbita 版的 info/calendar/daydetail/summary）。
 /// width 为窗口逻辑宽度，用于让卡片/日历格随窗口拉伸（对齐 Electron 流式布局）。
-pub fn view(model : Model, width : Double) -> @moui.View[Msg] {
+pub fn view(model : Model, width : Double, height : Double) -> @moui.View[Msg] {
   let content_w = (width - 48.0).max(0.0)
   let main = container(
     scroll_view(
@@ -51,18 +54,52 @@ pub fn view(model : Model, width : Double) -> @moui.View[Msg] {
     padding=24,
     background=c_bg(),
   )
-  match model.open_picker {
+  let with_picker = match model.open_picker {
     Some(_) =>
       dialog_host(main, dialog=Some(time_picker_popup(model)), presented=true)
     None => main
   }
+  match model.toast {
+    Some(msg) =>
+      overlay(
+        with_picker,
+        container(
+          column(
+            [toast(msg).on_tap(DismissToast)],
+            justify=@style.MainAlign::End,
+            align=@style.CrossAlign::Center,
+          ),
+          width~,
+          height~,
+          padding=16,
+        ),
+      )
+    None => with_picker
+  }
 }
 
 ///|
-/// 顶部栏：应用标题（对齐 Electron 顶部细条）。
+/// 顶部栏：应用标题 + 打卡/导出按钮（对齐 Electron 顶部细条）。
 fn topbar() -> @moui.View[Msg] {
   row(
-    [text("外包人员工时记录").title().foreground(c_text())],
+    [
+      text("外包人员工时记录").title().foreground(c_text()),
+      row(
+        [
+          button(
+            "📷 打卡",
+            on_click=ShowToast("打卡功能暂未在 MoUI 原型实现"),
+          ),
+          button(
+            "📤 导出",
+            on_click=ShowToast("导出功能暂未在 MoUI 原型实现"),
+          ),
+        ],
+        spacing=8,
+        align=@style.CrossAlign::Center,
+      ),
+    ],
+    justify=@style.MainAlign::Between,
     align=@style.CrossAlign::Center,
   )
 }
@@ -162,7 +199,9 @@ fn calendar_section(model : Model, content_w : Double) -> @moui.View[Msg] {
       row(
         [
           arrow_btn("◀", PrevMonth),
-          text("\{model.year}年\{model.month}月").title().foreground(c_text()),
+          text("\{model.year}年\{model.month}月")
+          .font(f_nav())
+          .foreground(c_text()),
           arrow_btn("▶", NextMonth),
         ],
         spacing=10,
@@ -277,18 +316,18 @@ fn day_detail_card(model : Model, content_w : Double) -> @moui.View[Msg] {
   let d = day_data(model, day)
   let (hours, price) = day_stats(model, day)
   let has_data = d.clock_in != "" || d.clock_out != ""
-  let status = if has_data {
-    shift_badge(model, day)
-  } else {
-    text("未记录").caption().foreground(c_muted())
-  }
   card(
     column(
       [
         row(
           [
-            text("\{model.year}-\{pad2(model.month)}-\{pad2(day)}").title(),
-            status,
+            text("\{model.year}-\{pad2(model.month)}-\{pad2(day)}").font(
+              f_head(),
+            ),
+            shift_badge(model, day),
+            text(if has_data { "已记录" } else { "未记录" })
+            .caption()
+            .foreground(c_muted()),
           ],
           spacing=10,
           align=@style.CrossAlign::Center,
@@ -392,7 +431,7 @@ fn summary_card(model : Model, content_w : Double) -> @moui.View[Msg] {
   card(
     column(
       [
-        text("月度汇总").title(),
+        text("月度汇总").font(f_head()).foreground(c_text()),
         row(
           [
             stat_item("出勤天数", "\{s.worked_days}"),
@@ -553,9 +592,9 @@ fn stat_item(
   highlight? : Bool,
 ) -> @moui.View[Msg] {
   let value_view = if highlight.unwrap_or(false) {
-    text(value).title().foreground(c_day())
+    text(value).font(f_stat()).foreground(c_day())
   } else {
-    text(value).title().foreground(c_text())
+    text(value).font(f_stat()).foreground(c_text())
   }
   column(
     [text(label_text).caption().foreground(c_muted()), value_view],

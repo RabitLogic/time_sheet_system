@@ -87,6 +87,24 @@ pub fn c_card_slate() -> @core.Color {
 }
 
 ///|
+/// 日历导航标题 17px（对齐 Electron .cal-nav-title）。
+pub fn f_nav() -> @core.FontSpec {
+  @core.FontSpec::new(size=17.0, weight=600)
+}
+
+///|
+/// 区块/详情标题 16px 加粗（对齐 Electron .day-head）。
+pub fn f_head() -> @core.FontSpec {
+  @core.FontSpec::new(size=16.0, weight=600)
+}
+
+///|
+/// 汇总数值 16px 加粗（对齐 Electron 汇总 strong）。
+pub fn f_stat() -> @core.FontSpec {
+  @core.FontSpec::new(size=16.0, weight=600)
+}
+
+///|
 /// 统一 1px 描边（#e2e6ec）。
 pub fn border_style() -> @core.BorderStyle {
   @core.BorderStyle::new(brush=@core.Brush::solid(c_border()), width=1.0)
