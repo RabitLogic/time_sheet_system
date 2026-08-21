@@ -24,12 +24,11 @@ pub fn view(model : Model) -> @moui.View[Msg] {
     scroll_view(
       column(
         [
-          header(model),
-          divider(),
+          topbar(),
           info_section(model),
-          divider(),
           calendar_section(model),
           day_detail_card(model),
+          legend_section(),
           summary_card(model),
         ],
         spacing=14,
@@ -41,22 +40,10 @@ pub fn view(model : Model) -> @moui.View[Msg] {
 }
 
 ///|
-/// 标题 + 月份导航。
-fn header(model : Model) -> @moui.View[Msg] {
+/// 顶部栏：应用标题（对齐 Electron 顶部细条）。
+fn topbar() -> @moui.View[Msg] {
   row(
-    [
-      text("外包人员工时记录").title().foreground(c_text()),
-      row(
-        [
-          arrow_btn("◀", PrevMonth),
-          text("\{model.year}年\{model.month}月").title().foreground(c_text()),
-          arrow_btn("▶", NextMonth),
-        ],
-        spacing=10,
-        align=@style.CrossAlign::Center,
-      ),
-    ],
-    justify=@style.MainAlign::Between,
+    [text("外包人员工时记录").title().foreground(c_text())],
     align=@style.CrossAlign::Center,
   )
 }
@@ -83,7 +70,6 @@ fn info_section(model : Model) -> @moui.View[Msg] {
       field("主体", model.subject, s => SetSubject(s), 220.0),
       field("工价(元/H)", "\{model.rate}", s => SetRate(s), 120.0),
       field("休息(时)", fmt_rest(model.rest), s => SetRest(s), 100.0),
-      field("扣款(元)", "\{model.deduction}", s => SetDeduction(s), 110.0),
       field("年份", "\{model.year}", s => SetYear(s), 100.0),
       field("月份", "\{model.month}", s => SetMonth(s), 100.0),
     ],
@@ -109,9 +95,23 @@ fn field(
 }
 
 ///|
-/// 日历：7 列网格（周一开头），今天/选中/有数据高亮。
+/// 日历：月份导航 + 7 列网格（周一开头），今天/选中/有数据高亮。
 fn calendar_section(model : Model) -> @moui.View[Msg] {
-  column([text("日历").title(), calendar_grid(model)], spacing=10)
+  column(
+    [
+      row(
+        [
+          arrow_btn("◀", PrevMonth),
+          text("\{model.year}年\{model.month}月").title().foreground(c_text()),
+          arrow_btn("▶", NextMonth),
+        ],
+        spacing=10,
+        align=@style.CrossAlign::Center,
+      ),
+      calendar_grid(model),
+    ],
+    spacing=10,
+  )
 }
 
 ///|
@@ -211,18 +211,24 @@ fn shift_badge(model : Model, day : Int) -> @moui.View[Msg] {
 }
 
 ///|
-/// 选中日期详情：上下班输入、工时/价格、清除。
+/// 选中日期详情：日期+状态、上下班输入、工时/价格、操作按钮（对齐 Electron）。
 fn day_detail_card(model : Model) -> @moui.View[Msg] {
   let day = model.selected_day
   let d = day_data(model, day)
   let (hours, price) = day_stats(model, day)
+  let has_data = d.clock_in != "" || d.clock_out != ""
+  let status = if has_data {
+    shift_badge(model, day)
+  } else {
+    text("未记录").caption().foreground(c_muted())
+  }
   card(
     column(
       [
         row(
           [
             text("\{model.year}-\{pad2(model.month)}-\{pad2(day)}").title(),
-            shift_badge(model, day),
+            status,
           ],
           spacing=10,
           align=@style.CrossAlign::Center,
@@ -231,11 +237,8 @@ fn day_detail_card(model : Model) -> @moui.View[Msg] {
           [
             field("上班时间", d.clock_in, s => SetDayIn(day, s), 120.0),
             field("下班时间", d.clock_out, s => SetDayOut(day, s), 120.0),
-            button("复制上一天", on_click=CopyPrevDay(day)),
-            button("🗑 清除当天", on_click=ClearDay(day)),
           ],
-          spacing=12,
-          align=@style.CrossAlign::End,
+          spacing=20,
         ),
         row(
           [
@@ -244,8 +247,56 @@ fn day_detail_card(model : Model) -> @moui.View[Msg] {
           ],
           spacing=24,
         ),
+        row(
+          [
+            button("复制上一天", on_click=CopyPrevDay(day)),
+            button("🗑 清除当天", on_click=ClearDay(day)),
+          ],
+          spacing=12,
+        ),
       ],
       spacing=10,
+    ),
+    background=c_card_slate(),
+  )
+}
+
+///|
+/// 白班/夜班图例（对齐 Electron 的 legend）。
+fn legend_section() -> @moui.View[Msg] {
+  card(
+    row(
+      [
+        column(
+          [
+            pill_badge(
+              "白班",
+              fg=c_day(),
+              bg=@core.Color::rgba(r=0.925, g=0.992, b=0.961),
+              bd=@core.Color::rgba(r=0.655, g=0.953, b=0.816),
+            ),
+            text("8:00-18:00 等不跨天").caption().foreground(c_muted()),
+          ],
+          align=@style.CrossAlign::Start,
+          spacing=4,
+        ),
+        column(
+          [
+            pill_badge(
+              "夜班",
+              fg=c_night(),
+              bg=@core.Color::rgba(r=0.961, g=0.953, b=1.0),
+              bd=@core.Color::rgba(r=0.867, g=0.839, b=0.996),
+            ),
+            text("如 20:00-04:00，跨天自动加 24 小时")
+            .caption()
+            .foreground(c_muted()),
+          ],
+          align=@style.CrossAlign::Start,
+          spacing=4,
+        ),
+      ],
+      spacing=32,
     ),
     background=c_card_slate(),
   )
@@ -276,8 +327,8 @@ fn summary_card(model : Model) -> @moui.View[Msg] {
         divider(),
         row(
           [
-            stat_item("应发", "\{fmt_num(s.total_price)} 元"),
-            stat_item("扣款", "\{fmt_num(model.deduction.to_double())} 元"),
+            stat_item("总价格", "\{fmt_num(s.total_price)} 元"),
+            deduction_field(model),
             stat_item("实发", "\{fmt_num(net)} 元", highlight=true),
           ],
           justify=@style.MainAlign::Between,
@@ -309,6 +360,23 @@ fn stat_item(
   }
   column(
     [text(label_text).caption().foreground(c_muted()), value_view],
+    align=@style.CrossAlign::Center,
+    spacing=2,
+  )
+}
+
+///|
+/// 汇总区的扣款编辑项（对齐 Electron 只在汇总区出现扣款）。
+fn deduction_field(model : Model) -> @moui.View[Msg] {
+  column(
+    [
+      text("扣款").caption().foreground(c_muted()),
+      text_field(
+        "\{model.deduction}",
+        on_input=s => SetDeduction(s),
+        width=64.0,
+      ),
+    ],
     align=@style.CrossAlign::Center,
     spacing=2,
   )

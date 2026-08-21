@@ -107,9 +107,11 @@ test "runtime renders app chrome" {
   let cmds = runtime.draw_commands()
   assert_true(has_text(cmds, "外包人员工时记录"))
   assert_true(has_text(cmds, "2026年8月"))
-  assert_true(has_text(cmds, "日历"))
+  assert_true(has_text(cmds, "未记录"))
   assert_true(has_text(cmds, "月度汇总"))
+  assert_true(has_text(cmds, "总价格"))
   assert_true(has_text(cmds, "实发"))
+  assert_true(has_text(cmds, "夜班"))
 }
 
 ///|
