@@ -15,3 +15,6 @@ web/android/.idea/
 web/android/local.properties
 # Copilot 环境自动生成的工作流，无需入库
 .github/workflows/
+
+# MOUI Android 构建产物
+web_moui/*.apk

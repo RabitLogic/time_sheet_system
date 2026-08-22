@@ -1,0 +1,8 @@
+{
+  "appId": "com.rabitlogic.timesheet.moui",
+  "appName": "外包人员工时记录",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

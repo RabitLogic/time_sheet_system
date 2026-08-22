@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">外包人员工时记录</string>
+    <string name="title_activity_main">外包人员工时记录</string>
+    <string name="package_name">com.rabitlogic.timesheet.moui</string>
+    <string name="custom_url_scheme">com.rabitlogic.timesheet.moui</string>
+</resources>
