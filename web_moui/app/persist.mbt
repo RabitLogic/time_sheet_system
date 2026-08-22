@@ -197,7 +197,7 @@ fn camera_flip_host() -> String {
 
 ///|
 #cfg(target="wasm-gc")
-fn camera_location_host() -> String {
+fn camera_locations_host() -> String {
   from_web_id(ts_camera_location_id())
 }
 
@@ -239,7 +239,7 @@ fn camera_flip_host() -> String {
 
 ///|
 #cfg(target="native")
-fn camera_location_host() -> String {
+fn camera_locations_host() -> String {
   ""
 }
 

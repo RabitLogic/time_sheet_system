@@ -24,7 +24,8 @@ pub struct Model {
   show_checkin : Bool
   checkin_kind : CheckinKind
   checkin_note : String
-  camera_location : String
+  locations : Array[String]
+  selected_loc : Int
   checkins : Array[Checkin]
   selected_checkin : Int
   camera : CameraState
@@ -59,6 +60,7 @@ pub(all) enum Msg {
   CloseCheckin
   SetCheckinKind(CheckinKind)
   SetCheckinNote(String)
+  SelectLoc(Int)
   TakeCheckin
   DeleteCheckin(Int)
   SelectCheckin(Int)

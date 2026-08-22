@@ -47,7 +47,8 @@ pub fn update(model : Model, msg : Msg) -> Model {
         checkin_note: "",
         selected_checkin: 0,
         checkin_kind: auto_checkin_kind(model),
-        camera_location: camera_location_host(),
+        locations: split_locations(camera_locations_host()),
+        selected_loc: 0,
         // 打开打卡即自动开启摄像头，预览框直接显示实时画面
         camera: parse_camera_state(camera_request_host(false)),
       }
@@ -59,6 +60,12 @@ pub fn update(model : Model, msg : Msg) -> Model {
       }
     SetCheckinKind(kind) => { ..model, checkin_kind: kind }
     SetCheckinNote(s) => { ..model, checkin_note: s }
+    SelectLoc(i) =>
+      if i >= 0 && i < model.locations.length() {
+        { ..model, selected_loc: i }
+      } else {
+        model
+      }
     TakeCheckin => take_checkin(model)
     DeleteCheckin(i) => { ..model, checkins: delete_checkin(model.checkins, i) }
     SelectCheckin(i) => { ..model, selected_checkin: i }
@@ -219,7 +226,7 @@ fn capture_photo_step(model : Model) -> Model {
     {
       ..model,
       camera: Active,
-      camera_location: camera_location_host(),
+      locations: split_locations(camera_locations_host()),
       toast: Some("照片已保存到本地"),
     }
   } else {
@@ -287,20 +294,39 @@ pub fn parse_camera_state(s : String) -> CameraState {
 }
 
 ///|
-/// 构造水印文字：打卡类型 + 当前位置定位（GPS 优先，无定位时回退位置备注） + 打卡时间。
+/// 构造水印文字：打卡类型 + 生效位置（位置备注优先，否则选中定位） + 打卡时间。
 fn watermark_text(model : Model) -> String {
   let kind = checkin_kind_label(auto_checkin_kind(model))
-  let gps = camera_location_host()
-  let loc = if gps != "" {
-    gps
-  } else if model.checkin_note != "" {
-    model.checkin_note
-  } else {
-    "位置未知"
-  }
+  let loc = effective_location(model)
   let date = get_today_host()
   let time = get_now_host()
   "\{kind} | \{loc} | \{date} \{time}"
+}
+
+///|
+/// 生效位置：位置备注非空优先，否则用选中的定位候选，再否则"位置未知"。
+fn effective_location(model : Model) -> String {
+  if model.checkin_note != "" {
+    model.checkin_note
+  } else if model.selected_loc >= 0 &&
+    model.selected_loc < model.locations.length() {
+    model.locations[model.selected_loc]
+  } else {
+    "位置未知"
+  }
+}
+
+///|
+/// 把 JS 返回的候选定位（换行分隔）拆分为非空列表。
+fn split_locations(s : String) -> Array[String] {
+  let out : Array[String] = []
+  for raw in s.split("\n").to_array() {
+    let p = raw.to_owned()
+    if p != "" {
+      out.push(p)
+    }
+  }
+  out
 }
 
 ///|
@@ -438,7 +464,8 @@ pub fn Model::new() -> Model {
     show_checkin: false,
     checkin_kind: CheckinKind::ClockIn,
     checkin_note: "",
-    camera_location: "",
+    locations: [],
+    selected_loc: 0,
     checkins: [],
     selected_checkin: 0,
     camera: Idle,

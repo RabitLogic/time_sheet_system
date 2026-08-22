@@ -911,31 +911,36 @@ fn checkin_popup(model : Model, w : Double) -> @moui.View[Msg] {
           align=@style.CrossAlign::Center,
         ),
         camera_preview(model, inner_w, preview_h),
-        location_row(model, inner_w),
+        location_picker(model, inner_w),
         field(
           "位置备注",
           model.checkin_note,
           s => SetCheckinNote(s),
           inner_w,
         ),
-        // 快门：全宽主按钮，拍照并保存到本地（不记录）
-        primary_btn(
-          row(
-            [
-              icon(
-                @style.IconName::Check,
-                size=16.0,
-                color=@core.Color::rgba(r=1.0, g=1.0, b=1.0),
+        // 快门：居中主按钮，拍照并保存到本地（不记录）
+        row(
+          [
+            primary_btn(
+              row(
+                [
+                  icon(
+                    @style.IconName::Check,
+                    size=16.0,
+                    color=@core.Color::rgba(r=1.0, g=1.0, b=1.0),
+                  ),
+                  text("📸 拍照", width=text_width("📸 拍照", 14.0)).foreground(
+                    @core.Color::rgba(r=1.0, g=1.0, b=1.0),
+                  ),
+                ],
+                spacing=6,
+                align=@style.CrossAlign::Center,
               ),
-              text(
-                "📸 拍照并保存",
-                width=text_width("📸 拍照并保存", 14.0),
-              ).foreground(@core.Color::rgba(r=1.0, g=1.0, b=1.0)),
-            ],
-            spacing=6,
-            align=@style.CrossAlign::Center,
-          ),
-          CapturePhoto,
+              CapturePhoto,
+            ),
+          ],
+          justify=@style.MainAlign::Center,
+          align=@style.CrossAlign::Center,
         ),
       ],
       spacing=12,
@@ -1022,28 +1027,71 @@ fn camera_preview(model : Model, w : Double, h : Double) -> @moui.View[Msg] {
 }
 
 ///|
-/// 当前位置显示行：GPS 定位（无则回退位置备注），供照片水印预览。
-fn location_row(model : Model, _w : Double) -> @moui.View[Msg] {
-  let loc = if model.camera_location != "" {
-    model.camera_location
-  } else if model.checkin_note != "" {
-    model.checkin_note
-  } else {
-    "定位获取中…"
+/// 当前位置选择：多个候选定位以标签列表展示，点击选中；
+/// 位置备注非空时备注优先生效（并提示）。
+fn location_picker(model : Model, _w : Double) -> @moui.View[Msg] {
+  let chips : Array[@moui.View[Msg]] = []
+  for i in 0..<model.locations.length() {
+    chips.push(loc_chip(model.locations[i], i == model.selected_loc, i))
   }
-  row(
+  let list = if chips.length() == 0 {
+    text("定位获取中…", width=text_width("定位获取中…", 13.0))
+    .caption()
+    .foreground(c_muted())
+  } else {
+    container(
+      column(chips, spacing=6, align=@style.CrossAlign::Start),
+      width=_w,
+    )
+  }
+  let hint = if model.checkin_note != "" {
+    text(
+      "（位置备注已优先生效）",
+      width=text_width("（位置备注已优先生效）", 11.0),
+    )
+    .caption()
+    .foreground(c_accent())
+  } else {
+    empty()
+  }
+  column(
     [
-      icon(@style.IconName::Info, size=14.0, color=c_muted()),
-      text(
-        "当前位置：\{loc}",
-        width=text_width("当前位置：\{loc}", 13.0),
-      )
-      .caption()
-      .foreground(c_muted()),
+      row(
+        [
+          icon(@style.IconName::Info, size=14.0, color=c_muted()),
+          text("📍 当前位置", width=text_width("📍 当前位置", 13.0))
+          .caption()
+          .foreground(c_text()),
+        ],
+        spacing=6,
+        align=@style.CrossAlign::Center,
+      ),
+      list,
+      hint,
     ],
     spacing=6,
-    align=@style.CrossAlign::Center,
+    align=@style.CrossAlign::Start,
   )
+}
+
+///|
+/// 单个定位候选标签（选中高亮，可点选）。
+fn loc_chip(label_text : String, selected : Bool, i : Int) -> @moui.View[Msg] {
+  container(
+    text(label_text, width=text_width(label_text, 12.0))
+    .caption()
+    .foreground(if selected { c_primary() } else { c_muted() }),
+    padding=6,
+    corner_radius=8.0,
+    background=if selected { c_primary_light() } else { c_card_slate() },
+    border=Some(
+      if selected {
+        border_color(c_primary())
+      } else {
+        border_style()
+      },
+    ),
+  ).on_tap(SelectLoc(i))
 }
 
 ///|
