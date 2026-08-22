@@ -345,6 +345,11 @@
           }
           setCamState("active");
           updateLocation();
+          // 强制整帧重绘：部分设备/旋转后在 resize 时 MoUI 只重绘损坏区域，
+          // 导致打卡弹窗其余内容残留为空白；这里触发一次 resize 让画布清空重绘。
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))),
+          );
           return "active";
         } catch (e) {
           // 区分权限拒绝 / 其他错误
