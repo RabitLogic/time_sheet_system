@@ -43,7 +43,7 @@ pub fn view(model : Model, width : Double, height : Double) -> @moui.View[Msg] {
       column(
         [
           topbar(),
-          info_section(model),
+          info_section(model, content_w),
           calendar_section(model, content_w),
           day_detail_card(model, content_w),
           legend_section(content_w),
@@ -87,7 +87,12 @@ pub fn view(model : Model, width : Double, height : Double) -> @moui.View[Msg] {
 fn topbar() -> @moui.View[Msg] {
   row(
     [
-      text("外包人员工时记录").title().foreground(c_text()),
+      text(
+        "外包人员工时记录",
+        width=text_width("外包人员工时记录", 21.0),
+      )
+      .title()
+      .foreground(c_text()),
       row(
         [
           button(
@@ -112,7 +117,7 @@ fn topbar() -> @moui.View[Msg] {
 /// 月份导航箭头（ghost 风格：白底 + 描边，on_tap 确保语义命中与日历一致）。
 fn arrow_btn(label : String, msg : Msg) -> @moui.View[Msg] {
   container(
-    text(label).foreground(c_muted()),
+    text(label, width=20.0, height=20.0).foreground(c_muted()),
     padding=8,
     corner_radius=8.0,
     background=c_card(),
@@ -122,25 +127,37 @@ fn arrow_btn(label : String, msg : Msg) -> @moui.View[Msg] {
 
 ///|
 /// 信息栏：姓名/项目/主体/工价/休息/扣款/年份/月份。
-fn info_section(model : Model) -> @moui.View[Msg] {
+/// 列数按窗口宽度自适应（4/3/2/1），字段等宽，避免横向溢出（对齐 Electron flex-wrap）。
+fn info_section(model : Model, content_w : Double) -> @moui.View[Msg] {
+  let cols = if content_w >= 780.0 {
+    4
+  } else if content_w >= 520.0 {
+    3
+  } else if content_w >= 340.0 {
+    2
+  } else {
+    1
+  }
+  let gap = 14.0
+  let cell_w = (content_w - (cols - 1).to_double() * gap) / cols.to_double()
   grid(
     [
-      field("姓名", model.name, s => SetName(s), 150.0),
-      field("项目", model.project, s => SetProject(s), 150.0),
-      field("主体", model.subject, s => SetSubject(s), 220.0),
-      rate_field(model),
-      field("休息(时)", fmt_rest(model.rest), s => SetRest(s), 100.0),
-      field("年份", "\{model.year}", s => SetYear(s), 100.0),
-      field("月份", "\{model.month}", s => SetMonth(s), 100.0),
+      field("姓名", model.name, s => SetName(s), cell_w),
+      field("项目", model.project, s => SetProject(s), cell_w),
+      field("主体", model.subject, s => SetSubject(s), cell_w),
+      rate_field(model, cell_w),
+      field("休息(时)", fmt_rest(model.rest), s => SetRest(s), cell_w),
+      field("年份", "\{model.year}", s => SetYear(s), cell_w),
+      field("月份", "\{model.month}", s => SetMonth(s), cell_w),
     ],
-    columns=4,
+    columns=cols,
     row_spacing=10,
-    column_spacing=14,
+    column_spacing=gap,
   )
 }
 
 ///|
-/// 带标签的单输入字段。
+/// 带标签的单输入字段（width 为字段总宽，输入框占 width-30）。
 fn field(
   label_text : String,
   value : String,
@@ -149,14 +166,14 @@ fn field(
 ) -> @moui.View[Msg] {
   form_field(
     label=label_text,
-    child=text_field(value, on_input=mk, width~),
-    width=width + 30.0,
+    child=text_field(value, on_input=mk, width=(width - 30.0).max(64.0)),
+    width~,
   )
 }
 
 ///|
 /// 工价字段：隐私遮罩 + 眼睛切换（对齐 Electron 的 工价 eye）。
-fn rate_field(model : Model) -> @moui.View[Msg] {
+fn rate_field(model : Model, total_w : Double) -> @moui.View[Msg] {
   let shown = model.show_rate || model.show_salary
   row(
     [
@@ -164,7 +181,7 @@ fn rate_field(model : Model) -> @moui.View[Msg] {
         "工价(元/H)",
         masked_int(shown, model.rate),
         s => SetRate(s),
-        120.0,
+        (total_w - 48.0).max(96.0),
       ),
       eye_btn(ToggleRate, shown),
     ],
@@ -176,7 +193,13 @@ fn rate_field(model : Model) -> @moui.View[Msg] {
 ///|
 /// 眼睛切换按钮：显示时 🙈，隐藏时 👁。
 fn eye_btn(msg : Msg, shown : Bool) -> @moui.View[Msg] {
-  button(if shown { "🙈" } else { "👁" }, on_click=msg)
+  icon_btn(if shown { "🙈" } else { "👁" }, msg)
+}
+
+///|
+/// 紧凑图标按钮（44×40），避免默认 100 宽撑破布局。
+fn icon_btn(label : String, msg : Msg) -> @moui.View[Msg] {
+  button(label, on_click=msg, width=44.0, height=40.0)
 }
 
 ///|
@@ -188,7 +211,7 @@ fn time_field(
   open : Msg,
 ) -> @moui.View[Msg] {
   row(
-    [field(label_text, value, mk, 120.0), button("🕒", on_click=open)],
+    [field(label_text, value, mk, 140.0), icon_btn("🕒", open)],
     spacing=4,
     align=@style.CrossAlign::End,
   )
@@ -197,13 +220,16 @@ fn time_field(
 ///|
 /// 日历：月份导航 + 7 列网格（周一开头），今天/选中/有数据高亮。
 fn calendar_section(model : Model, content_w : Double) -> @moui.View[Msg] {
-  let cell_w = ((content_w - 36.0) / 7.0).max(44.0)
+  let cell_w = ((content_w - 36.0) / 7.0).max(32.0)
   column(
     [
       row(
         [
           arrow_btn("◀", PrevMonth),
-          text("\{model.year}年\{model.month}月")
+          text(
+            "\{model.year}年\{model.month}月",
+            width=text_width("\{model.year}年\{model.month}月", 17.0),
+          )
           .font(f_nav())
           .foreground(c_text()),
           arrow_btn("▶", NextMonth),
@@ -223,7 +249,11 @@ fn calendar_grid(model : Model, cell_w : Double) -> @moui.View[Msg] {
   let weekday_heads = ["一", "二", "三", "四", "五", "六", "日"]
   for i in 0..<7 {
     let is_weekend = i == 5 || i == 6
-    let label = text(weekday_heads[i], align=@core.TextAlign::TextCenter)
+    let label = text(
+        weekday_heads[i],
+        width=cell_w,
+        align=@core.TextAlign::TextCenter,
+      )
       .caption()
       .foreground(if is_weekend { c_weekend() } else { c_muted() })
     cells.push(container(label, width=cell_w, height=28.0))
@@ -262,13 +292,13 @@ fn day_cell(model : Model, d : Int, cell_w : Double) -> @moui.View[Msg] {
   let bd = if is_sel { border_color(c_primary()) } else { border_style() }
   // 数字：今天 > 有数据 > 周末 > 普通
   let day_label = if is_today {
-    text("\{d}").foreground(c_primary())
+    text("\{d}", width=cell_w).foreground(c_primary())
   } else if has_data {
-    text("\{d}").foreground(c_primary_dark())
+    text("\{d}", width=cell_w).foreground(c_primary_dark())
   } else if is_weekend {
-    text("\{d}").foreground(c_weekend())
+    text("\{d}", width=cell_w).foreground(c_weekend())
   } else {
-    text("\{d}").foreground(c_text())
+    text("\{d}", width=cell_w).foreground(c_text())
   }
   container(
     column(
@@ -325,11 +355,15 @@ fn day_detail_card(model : Model, content_w : Double) -> @moui.View[Msg] {
       [
         row(
           [
-            text("\{model.year}-\{pad2(model.month)}-\{pad2(day)}").font(
-              f_head(),
-            ),
+            text(
+              "\{model.year}-\{pad2(model.month)}-\{pad2(day)}",
+              width=text_width(
+                "\{model.year}-\{pad2(model.month)}-\{pad2(day)}",
+                16.0,
+              ),
+            ).font(f_head()),
             shift_badge(model, day),
-            text(if has_data { "已记录" } else { "未记录" })
+            text(if has_data { "已记录" } else { "未记录" }, width=52.0)
             .caption()
             .foreground(c_muted()),
           ],
@@ -355,12 +389,20 @@ fn day_detail_card(model : Model, content_w : Double) -> @moui.View[Msg] {
         ),
         row(
           [
-            text("工时：\{masked_fmt(model.show_salary, hours)} 小时").foreground(
-              c_text(),
-            ),
-            text("价格：\{masked_fmt(model.show_salary, price)} 元").foreground(
-              c_text(),
-            ),
+            text(
+              "工时：\{masked_fmt(model.show_salary, hours)} 小时",
+              width=text_width(
+                "工时：\{masked_fmt(model.show_salary, hours)} 小时",
+                16.0,
+              ),
+            ).foreground(c_text()),
+            text(
+              "价格：\{masked_fmt(model.show_salary, price)} 元",
+              width=text_width(
+                "价格：\{masked_fmt(model.show_salary, price)} 元",
+                16.0,
+              ),
+            ).foreground(c_text()),
           ],
           spacing=24,
         ),
@@ -380,45 +422,47 @@ fn day_detail_card(model : Model, content_w : Double) -> @moui.View[Msg] {
 }
 
 ///|
-/// 白班/夜班图例（对齐 Electron 的 legend）。
+/// 白班/夜班图例（对齐 Electron 的 legend：徽章 + 说明，纵向堆叠保证不溢出）。
 fn legend_section(content_w : Double) -> @moui.View[Msg] {
   card(
-    row(
+    column(
       [
-        column(
-          [
-            pill_badge(
-              "白班",
-              fg=c_day(),
-              bg=@core.Color::rgba(r=0.925, g=0.992, b=0.961),
-              bd=@core.Color::rgba(r=0.655, g=0.953, b=0.816),
-            ),
-            text("8:00-18:00 等不跨天").caption().foreground(c_muted()),
-          ],
-          align=@style.CrossAlign::Start,
-          spacing=4,
+        legend_item(
+          pill_badge(
+            "白班",
+            fg=c_day(),
+            bg=@core.Color::rgba(r=0.925, g=0.992, b=0.961),
+            bd=@core.Color::rgba(r=0.655, g=0.953, b=0.816),
+          ),
+          "8:00-18:00 等不跨天",
         ),
-        column(
-          [
-            pill_badge(
-              "夜班",
-              fg=c_night(),
-              bg=@core.Color::rgba(r=0.961, g=0.953, b=1.0),
-              bd=@core.Color::rgba(r=0.867, g=0.839, b=0.996),
-            ),
-            text("如 20:00-04:00，跨天自动加 24 小时")
-            .caption()
-            .foreground(c_muted()),
-          ],
-          align=@style.CrossAlign::Start,
-          spacing=4,
+        legend_item(
+          pill_badge(
+            "夜班",
+            fg=c_night(),
+            bg=@core.Color::rgba(r=0.961, g=0.953, b=1.0),
+            bd=@core.Color::rgba(r=0.867, g=0.839, b=0.996),
+          ),
+          "如 20:00-04:00，跨天自动加 24 小时",
         ),
       ],
-      justify=@style.MainAlign::Between,
-      align=@style.CrossAlign::Center,
+      align=@style.CrossAlign::Start,
+      spacing=6,
     ),
     background=c_card_slate(),
     width=content_w,
+  )
+}
+
+///|
+fn legend_item(badge : @moui.View[Msg], desc : String) -> @moui.View[Msg] {
+  row(
+    [
+      badge,
+      text(desc, width=text_width(desc, 13.0)).caption().foreground(c_muted()),
+    ],
+    spacing=8,
+    align=@style.CrossAlign::Center,
   )
 }
 
@@ -462,8 +506,15 @@ fn summary_card(model : Model, content_w : Double) -> @moui.View[Msg] {
         ),
         row(
           [
-            text("日均工时：\{avg} h").caption().foreground(c_muted()),
-            text(model.subject).caption().foreground(c_muted()),
+            text(
+              "日均工时：\{avg} h",
+              width=text_width("日均工时：\{avg} h", 13.0),
+            )
+            .caption()
+            .foreground(c_muted()),
+            text(model.subject, width=text_width(model.subject, 13.0))
+            .caption()
+            .foreground(c_muted()),
             button(
               if model.show_salary {
                 "🙈 隐藏"
@@ -546,7 +597,7 @@ fn time_picker_popup(model : Model) -> @moui.View[Msg] {
                     "选择上班时间"
                   },
                 ).title(),
-                button("✕", on_click=ClosePicker),
+                icon_btn("✕", ClosePicker),
               ],
               justify=@style.MainAlign::Between,
               align=@style.CrossAlign::Center,
@@ -596,12 +647,21 @@ fn stat_item(
   highlight? : Bool,
 ) -> @moui.View[Msg] {
   let value_view = if highlight.unwrap_or(false) {
-    text(value).font(f_stat()).foreground(c_day())
+    text(value, width=text_width(value, 16.0))
+    .font(f_stat())
+    .foreground(c_day())
   } else {
-    text(value).font(f_stat()).foreground(c_text())
+    text(value, width=text_width(value, 16.0))
+    .font(f_stat())
+    .foreground(c_text())
   }
   column(
-    [text(label_text).caption().foreground(c_muted()), value_view],
+    [
+      text(label_text, width=text_width(label_text, 13.0))
+      .caption()
+      .foreground(c_muted()),
+      value_view,
+    ],
     align=@style.CrossAlign::Center,
     spacing=2,
   )

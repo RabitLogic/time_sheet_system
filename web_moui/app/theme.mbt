@@ -105,6 +105,13 @@ pub fn f_stat() -> @core.FontSpec {
 }
 
 ///|
+/// 按字号粗略估算单行文本宽度（字符数 × 字号 × 0.95 + 8）。
+/// 给 text 一个贴合内容的宽度，避免默认 160px 撑破横向布局。
+pub fn text_width(s : String, size : Double) -> Double {
+  s.length().to_double() * size * 0.95 + 8.0
+}
+
+///|
 /// 统一 1px 描边（#e2e6ec）。
 pub fn border_style() -> @core.BorderStyle {
   @core.BorderStyle::new(brush=@core.Brush::solid(c_border()), width=1.0)
@@ -151,7 +158,9 @@ pub fn pill_badge(
   bd~ : @core.Color,
 ) -> @moui.View[Msg] {
   container(
-    text(label).caption().foreground(fg),
+    text(label, width=text_width(label, 13.0), height=20.0)
+    .caption()
+    .foreground(fg),
     padding=3,
     corner_radius=999.0,
     background=bg,
