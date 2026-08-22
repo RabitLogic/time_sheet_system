@@ -34,14 +34,15 @@
       /* 由 Moonui 在 Idle/Error/Denied 时显示一个空的占位框；
          Active 时 wasm 通过 querySelector 取出此 video，
          给它绑定实时流并在画面上浮层显示。 */
+      /* 预览框由 wasm 端通过 camera-preview 语义节点测量并动态定位/缩放，
+         使 <video> 精确贴合打卡弹窗内的预览占位框（嵌入预览，而非整屏浮层）。 */
       #tss-cam-video {
         display: none;
         position: fixed;
-        left: 50%;
-        top: 50%;
-        transform: translate(-50%, -50%);
-        max-width: min(92vw, 480px);
-        max-height: 60vh;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
         border-radius: 12px;
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
         background: #111;
@@ -240,6 +241,45 @@
       let camState = "idle";
       const camVideo = document.querySelector("#tss-cam-video");
 
+      // ===== 摄像头预览对齐 =====
+      // 把 <video> 浮层精确贴合 MoUI 画布内的 camera-preview 占位框（语义节点），
+      // 让实时画面“嵌入”打卡弹窗的预览区内，而不是整屏居中浮层
+      // （避免“打开拍照打卡只剩摄像头界面”）。
+      const alignCamVideo = () => {
+        if (!camVideo) return;
+        const node = document.querySelector('[aria-label="camera-preview"]');
+        if (!node) {
+          // 弹窗未打开 / 预览不存在 → 隐藏（不显示整屏浮层）
+          camVideo.style.left = "0px";
+          camVideo.style.top = "0px";
+          camVideo.style.width = "0px";
+          camVideo.style.height = "0px";
+          return;
+        }
+        const r = node.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const l = `${Math.round(r.left)}px`;
+        const t = `${Math.round(r.top)}px`;
+        const w = `${Math.round(r.width)}px`;
+        const h = `${Math.round(r.height)}px`;
+        if (
+          camVideo.style.left !== l || camVideo.style.top !== t ||
+          camVideo.style.width !== w || camVideo.style.height !== h
+        ) {
+          camVideo.style.left = l;
+          camVideo.style.top = t;
+          camVideo.style.width = w;
+          camVideo.style.height = h;
+        }
+      };
+      // 摄像头激活期间持续对齐（弹窗重排时预览框位置会变化）
+      const camAlignTick = () => {
+        if (camState === "active") {
+          alignCamVideo();
+          requestAnimationFrame(camAlignTick);
+        }
+      };
+
       // ===== 定位（打卡水印）=====
       // navigator.geolocation 是异步的，这里把最近一次定位结果缓存，
       // 摄像头开启/每次取定位时刷新，capture 取水印时同步读取。
@@ -267,6 +307,8 @@
         camState = s;
         if (s === "active") {
           document.body.classList.add("cam-active");
+          alignCamVideo();
+          requestAnimationFrame(camAlignTick);
         } else {
           document.body.classList.remove("cam-active");
         }
@@ -389,6 +431,11 @@
           return camPut(camLocation);
         },
       };
+
+      // 窗口尺寸变化时立即重对齐摄像头预览
+      window.addEventListener("resize", () => {
+        if (camState === "active") alignCamVideo();
+      });
 
       bootMouiWasmGcApp({
         wasmUrl: new URL(
