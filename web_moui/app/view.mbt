@@ -4,7 +4,6 @@
 
 ///|
 using @views {
-  button,
   column,
   container,
   dialog_host,
@@ -12,6 +11,7 @@ using @views {
   empty,
   form_field,
   grid,
+  icon,
   overlay,
   presence_dot,
   row,
@@ -95,13 +95,17 @@ fn topbar() -> @moui.View[Msg] {
       .foreground(c_text()),
       row(
         [
-          button(
-            "📷 打卡",
-            on_click=ShowToast("打卡功能暂未在 MoUI 原型实现"),
+          ghost_btn(
+            text("📷 打卡", width=text_width("📷 打卡", 14.0)).foreground(
+              c_text(),
+            ),
+            ShowToast("打卡功能暂未在 MoUI 原型实现"),
           ),
-          button(
-            "📤 导出",
-            on_click=ShowToast("导出功能暂未在 MoUI 原型实现"),
+          ghost_btn(
+            text("📤 导出", width=text_width("📤 导出", 14.0)).foreground(
+              c_text(),
+            ),
+            ShowToast("导出功能暂未在 MoUI 原型实现"),
           ),
         ],
         spacing=8,
@@ -114,15 +118,25 @@ fn topbar() -> @moui.View[Msg] {
 }
 
 ///|
-/// 月份导航箭头（ghost 风格：白底 + 描边，on_tap 确保语义命中与日历一致）。
-fn arrow_btn(label : String, msg : Msg) -> @moui.View[Msg] {
+/// 幽灵按钮（对齐 Electron .ghost-btn / .btn-base：白底 + 1px 描边 + 圆角）。
+fn ghost_btn(
+  content : @moui.View[Msg],
+  msg : Msg,
+  pad? : Double = 7.0,
+) -> @moui.View[Msg] {
   container(
-    text(label, width=20.0, height=20.0).foreground(c_muted()),
-    padding=8,
+    content,
+    padding=pad,
     corner_radius=8.0,
     background=c_card(),
     border=Some(border_style()),
   ).on_tap(msg)
+}
+
+///|
+/// 月份导航箭头（矢量 Chevron，幽灵按钮样式）。
+fn arrow_btn(name : @style.IconName, msg : Msg) -> @moui.View[Msg] {
+  ghost_btn(icon(name, size=18.0, color=c_muted()), msg)
 }
 
 ///|
@@ -197,9 +211,13 @@ fn eye_btn(msg : Msg, shown : Bool) -> @moui.View[Msg] {
 }
 
 ///|
-/// 紧凑图标按钮（44×40），避免默认 100 宽撑破布局。
+/// 紧凑图标按钮：幽灵样式（白底 + 描边），替换默认蓝色主按钮观感。
 fn icon_btn(label : String, msg : Msg) -> @moui.View[Msg] {
-  button(label, on_click=msg, width=44.0, height=40.0)
+  ghost_btn(
+    text(label, width=24.0, height=20.0).foreground(c_muted()),
+    msg,
+    pad=6.0,
+  )
 }
 
 ///|
@@ -225,14 +243,14 @@ fn calendar_section(model : Model, content_w : Double) -> @moui.View[Msg] {
     [
       row(
         [
-          arrow_btn("◀", PrevMonth),
+          arrow_btn(@style.IconName::ChevronLeft, PrevMonth),
           text(
             "\{model.year}年\{model.month}月",
             width=text_width("\{model.year}年\{model.month}月", 17.0),
           )
           .font(f_nav())
           .foreground(c_text()),
-          arrow_btn("▶", NextMonth),
+          arrow_btn(@style.IconName::ChevronRight, NextMonth),
         ],
         spacing=10,
         align=@style.CrossAlign::Center,
@@ -408,8 +426,33 @@ fn day_detail_card(model : Model, content_w : Double) -> @moui.View[Msg] {
         ),
         row(
           [
-            button("复制上一天", on_click=CopyPrevDay(day)),
-            button("🗑 清除当天", on_click=ClearDay(day)),
+            ghost_btn(
+              row(
+                [
+                  icon(@style.IconName::Clipboard, size=16.0, color=c_muted()),
+                  text(
+                    "复制上一天",
+                    width=text_width("复制上一天", 14.0),
+                  ).foreground(c_muted()),
+                ],
+                spacing=6,
+                align=@style.CrossAlign::Center,
+              ),
+              CopyPrevDay(day),
+            ),
+            ghost_btn(
+              row(
+                [
+                  icon(@style.IconName::Trash, size=16.0, color=c_muted()),
+                  text("清除当天", width=text_width("清除当天", 14.0)).foreground(
+                    c_muted(),
+                  ),
+                ],
+                spacing=6,
+                align=@style.CrossAlign::Center,
+              ),
+              ClearDay(day),
+            ),
           ],
           spacing=12,
         ),
@@ -515,13 +558,23 @@ fn summary_card(model : Model, content_w : Double) -> @moui.View[Msg] {
             text(model.subject, width=text_width(model.subject, 13.0))
             .caption()
             .foreground(c_muted()),
-            button(
-              if model.show_salary {
-                "🙈 隐藏"
-              } else {
-                "👁 显示"
-              },
-              on_click=ToggleSalary,
+            ghost_btn(
+              text(
+                if model.show_salary {
+                  "🙈 隐藏"
+                } else {
+                  "👁 显示"
+                },
+                width=text_width(
+                  if model.show_salary {
+                    "🙈 隐藏"
+                  } else {
+                    "👁 显示"
+                  },
+                  14.0,
+                ),
+              ).foreground(c_muted()),
+              ToggleSalary,
             ),
           ],
           justify=@style.MainAlign::Between,
@@ -597,7 +650,10 @@ fn time_picker_popup(model : Model) -> @moui.View[Msg] {
                     "选择上班时间"
                   },
                 ).title(),
-                icon_btn("✕", ClosePicker),
+                ghost_btn(
+                  icon(@style.IconName::Close, size=18.0, color=c_muted()),
+                  ClosePicker,
+                ),
               ],
               justify=@style.MainAlign::Between,
               align=@style.CrossAlign::Center,
@@ -610,7 +666,19 @@ fn time_picker_popup(model : Model) -> @moui.View[Msg] {
                 offset=@core.Point::new(x=0.0, y=offset_y),
               ),
             ),
-            button("🗑 清除时间", on_click=PickTime(p.day, p.is_out, "")),
+            ghost_btn(
+              row(
+                [
+                  icon(@style.IconName::Trash, size=16.0, color=c_muted()),
+                  text("清除时间", width=text_width("清除时间", 14.0)).foreground(
+                    c_muted(),
+                  ),
+                ],
+                spacing=6,
+                align=@style.CrossAlign::Center,
+              ),
+              PickTime(p.day, p.is_out, ""),
+            ),
           ],
           spacing=14,
         ),
