@@ -63,7 +63,7 @@
   transition: background 0.12s, border-color 0.12s, color 0.12s;
 
   &:hover {
-    background: lighten(color('primary'), 44%);
+    background: color('primary-tint');
     border-color: color('primary');
     color: color('primary-dark');
   }

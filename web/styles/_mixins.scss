@@ -14,7 +14,7 @@
 // 按钮交互状态
 @mixin btn-states {
   &:hover:not(:disabled) {
-    background: lighten(color('border'), 6%);
+    background: color('border-tint');
   }
   &:active:not(:disabled) {
     transform: translateY(1px);

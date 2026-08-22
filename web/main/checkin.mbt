@@ -170,12 +170,10 @@ fn checkin_item(emit : Emit[Msg], model : Model, i : Int) -> Html {
 }
 
 ///|
-/// 打卡位置显示文字：地址 > 经纬度 > 位置未知。
+/// 打卡位置显示文字：显示位置名称；无名称时显示"位置未知"（不展示经纬度）。
 fn checkin_loc_text(c : Checkin) -> String {
   if c.addr != "" {
     c.addr
-  } else if c.lat != "" && c.lng != "" {
-    "\{c.lat}, \{c.lng}"
   } else {
     "位置未知"
   }

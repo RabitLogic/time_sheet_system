@@ -223,7 +223,7 @@
 
   &.selected {
     border-color: color('primary');
-    background: lighten(color('primary'), 46%);
+    background: color('primary-tint');
   }
 }
 
@@ -315,6 +315,48 @@
   min-height: 0;
   object-fit: cover;
   background: #000;
+}
+
+/* 位置选择条（候选名称可点选） */
+.tss-cam-loc {
+  padding: 8px 12px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+}
+
+.tss-loc-head {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+  margin-bottom: 6px;
+}
+
+.tss-loc-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 76px;
+  overflow-y: auto;
+}
+
+.tss-loc-chip {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  transition: background 0.15s, border-color 0.15s;
+
+  &.sel {
+    background: color('primary');
+    border-color: color('primary');
+  }
 }
 
 .tss-cam-bottom {

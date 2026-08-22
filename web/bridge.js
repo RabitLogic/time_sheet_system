@@ -122,7 +122,8 @@ function tssGetLocation(timeout = 8000) {
 }
 
 // 反地理编码（尽力而为，失败返回空字符串）。使用 OpenStreetMap Nominatim，无需 Key。
-async function tssReverseGeocode(lat, lng) {
+// zoom 越大越精确（街道级），越小越粗略（市/区级），用于生成多个名称候选。
+async function tssReverseGeocode(lat, lng, zoom = 18) {
   if (!lat || !lng) return ''
   try {
     const ctl = new AbortController()
@@ -132,7 +133,9 @@ async function tssReverseGeocode(lat, lng) {
       lat +
       '&lon=' +
       lng +
-      '&accept-language=zh-CN&zoom=16&addressdetails=0'
+      '&accept-language=zh-CN&zoom=' +
+      zoom +
+      '&addressdetails=0'
     const res = await fetch(url, { signal: ctl.signal })
     clearTimeout(timer)
     if (!res.ok) return ''
@@ -141,6 +144,22 @@ async function tssReverseGeocode(lat, lng) {
   } catch (e) {
     return ''
   }
+}
+
+// 生成位置名称候选：街道级地址 + 市/区级地址 + 位置备注，供用户选择。
+// 返回 { lat, lng, names }，names 至少含一个可选项。
+async function tssGetLocCandidates(note) {
+  const loc = await tssGetLocation()
+  const names = []
+  if (loc.ok && loc.lat && loc.lng) {
+    const street = await tssReverseGeocode(loc.lat, loc.lng, 18)
+    const area = await tssReverseGeocode(loc.lat, loc.lng, 12)
+    if (street) names.push(street)
+    if (area && area !== street) names.push(area)
+  }
+  if (note && !names.includes(note)) names.push(note)
+  if (names.length === 0) names.push('位置未知')
+  return { lat: loc.lat || '', lng: loc.lng || '', names }
 }
 
 // 解码图片（优先 createImageBitmap 以自动矫正 EXIF 方向）
@@ -182,8 +201,8 @@ function tssDrawWatermark(img, opts) {
   const pad = Math.max(14, Math.round(w * 0.02))
   const fontPx = Math.max(18, Math.round(w / 34))
   const lineH = Math.round(fontPx * 1.5)
+  // 水印只留『时间』『位置名称』，不再叠加公司/主体名。
   const lines = [opts.time, opts.loc]
-  if (opts.subject) lines.push('📷 ' + opts.subject)
   const barH = lines.length * lineH + pad * 2
 
   // 底部渐变遮罩
@@ -221,19 +240,25 @@ function tssDrawWatermark(img, opts) {
   return canvas
 }
 
-// ===== 打卡照片统一处理：定位 → 反编码 → 水印 → 回调 JSON =====
+// ===== 打卡照片统一处理：按已选位置名称 → 水印 → 回调 JSON =====
+// opts.loc 为对外显示的位置名称（由用户选择）；未提供时回退到位置备注/未知。
 async function tssBuildCheckinPayload(img, opts) {
-  const loc = await tssGetLocation()
-  const addr = await tssReverseGeocode(loc.lat, loc.lng)
+  let lat = opts.lat || ''
+  let lng = opts.lng || ''
+  let locText = opts.loc || ''
+  // 未显式指定位置时，内部取第一个候选（兜底，如文件选择路径）
+  if (!locText) {
+    const c = await tssGetLocCandidates(opts.note || '')
+    lat = c.lat || ''
+    lng = c.lng || ''
+    locText = c.names[0] || '位置未知'
+  }
   const now = new Date()
   const date = tssFormatDate(now)
   const time = date + ' ' + tssFormatTime(now)
-  const locText =
-    addr || opts.note || (loc.ok ? loc.lat + ', ' + loc.lng : '位置未知')
   const canvas = tssDrawWatermark(img, {
     time,
     loc: locText,
-    subject: opts.subject,
     badge: opts.badge || '打卡',
   })
   const photo = canvas.toDataURL('image/jpeg', 0.9)
@@ -241,10 +266,10 @@ async function tssBuildCheckinPayload(img, opts) {
     photo,
     date,
     time,
-    lat: loc.lat,
-    lng: loc.lng,
+    lat,
+    lng,
     kind: opts.kind, // '上班' / '下班'
-    // 记录与照片水印一致的「有效位置」：反编码地址 > 位置备注 > 经纬度 > 未知
+    // 记录对外显示的位置名称（地址/备注/未知），供列表展示
     addr: locText,
   })
 }
@@ -283,6 +308,7 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     '<button class="tss-cam-close" type="button">✕</button>' +
     '</div>' +
     '<video class="tss-cam-video" autoplay playsinline muted></video>' +
+    '<div class="tss-cam-loc"></div>' +
     '<div class="tss-cam-bottom">' +
     '<button class="tss-cam-flip" type="button">🔄<span>翻转</span></button>' +
     '<button class="tss-cam-shutter" type="button" aria-label="拍照"></button>' +
@@ -291,7 +317,47 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
   document.body.appendChild(root)
 
   const video = root.querySelector('.tss-cam-video')
+  const locBar = root.querySelector('.tss-cam-loc')
   let settled = false
+  // 位置选择：候选名称列表 + 当前选中
+  let selLoc = ''
+  let curLat = ''
+  let curLng = ''
+  const renderLocBar = () => {
+    if (!locBar) return
+    const chips = locCands
+      .map(
+        (n, i) =>
+          '<button type="button" class="tss-loc-chip' +
+          (selLoc === n ? ' sel' : '') +
+          '" data-i="' +
+          i +
+          '">' +
+          (n === note ? '📝 ' : '📍 ') +
+          n +
+          '</button>',
+      )
+      .join('')
+    locBar.innerHTML =
+      '<div class="tss-loc-head">📍 选择位置</div>' +
+      '<div class="tss-loc-list">' + chips + '</div>'
+    locBar.querySelectorAll('.tss-loc-chip').forEach((b) => {
+      b.addEventListener('click', () => {
+        selLoc = locCands[Number(b.dataset.i)] || selLoc
+        renderLocBar()
+      })
+    })
+  }
+  let locCands = []
+  // 解析位置候选并默认选中第一个
+  tssGetLocCandidates(note).then(({ lat, lng, names }) => {
+    locCands = names && names.length ? names : ['位置未知']
+    selLoc = locCands[0]
+    curLat = lat
+    curLng = lng
+    renderLocBar()
+  })
+
   const cleanup = () => {
     tssCamStop()
     if (root.parentNode) root.parentNode.removeChild(root)
@@ -312,10 +378,12 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     ;(async () => {
       try {
         const payload = await tssBuildCheckinPayload(canvas, {
-          subject,
           note,
           kind,
           badge: kind,
+          loc: selLoc || note || '位置未知',
+          lat: curLat,
+          lng: curLng,
         })
         finish(onDone, payload)
       } catch (e) {

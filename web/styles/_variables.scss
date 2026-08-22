@@ -8,6 +8,8 @@ $colors: (
   'border': #e2e6ec,
   'primary': #2563eb,
   'primary-dark': #1d4ed8,
+  'primary-tint': #e9effc,
+  'border-tint': #f1f3f6,
   'text': #1f2937,
   'muted': #6b7280,
   'accent': #f59e0b,
@@ -15,9 +17,25 @@ $colors: (
   'night': #7c3aed,
 );
 
-// 从调色板取色
+// 暗夜模式调色板（CSS 变量，配合 prefers-color-scheme 切换）
+$colors-dark: (
+  'bg': #0f141a,
+  'card': #1a1f27,
+  'border': #2a3039,
+  'primary': #3b82f6,
+  'primary-dark': #2563eb,
+  'primary-tint': #1e2b47,
+  'border-tint': #232831,
+  'text': #e5e7eb,
+  'muted': #9ca3af,
+  'accent': #f59e0b,
+  'day': #10b981,
+  'night': #a78bfa,
+);
+
+// 从调色板取色（编译为 CSS 自定义属性，便于运行时切换暗夜模式）
 @function color($name) {
-  @return map-get($colors, $name);
+  @return var(--#{$name});
 }
 
 // 圆角
@@ -41,4 +59,13 @@ $breakpoints: (
   }
   --radius: #{$radius};
   --shadow: #{$shadow};
+}
+
+// 暗夜模式：跟随系统深色偏好切换调色板变量
+@media (prefers-color-scheme: dark) {
+  :root {
+    @each $name, $value in $colors-dark {
+      --#{$name}: #{$value};
+    }
+  }
 }
