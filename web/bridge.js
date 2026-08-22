@@ -114,7 +114,7 @@ function tssGetLocation(timeout = 8000) {
           ok: true,
         }),
       () => fail(),
-      { enableHighAccuracy: false, timeout, maximumAge: 60000 },
+      { enableHighAccuracy: true, timeout, maximumAge: 30000 },
     )
     // 兜底：超时强制返回
     setTimeout(() => finish({ lat: '', lng: '', ok: false }), timeout + 500)
@@ -146,20 +146,73 @@ async function tssReverseGeocode(lat, lng, zoom = 18) {
   }
 }
 
-// 生成位置名称候选：街道级地址 + 市/区级地址 + 位置备注，供用户选择。
+// 获取当前定位附近的命名地点（厂区/办公楼/商铺等），供用户自主选择。
+// 使用 OpenStreetMap Overpass API（多镜像回退），查询 around 范围内的带 name 节点/路径。
+async function tssNearbyPlaces(lat, lng, radius = 1200) {
+  if (!lat || !lng) return []
+  const q =
+    '[out:json][timeout:5];(' +
+    'node["name"](around:' + radius + ',' + lat + ',' + lng + ');' +
+    'way["name"](around:' + radius + ',' + lat + ',' + lng + ');' +
+    ');out center 60;'
+  const mirrors = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+  ]
+  for (const base of mirrors) {
+    try {
+      const ctl = new AbortController()
+      const timer = setTimeout(() => ctl.abort(), 5000)
+      const res = await fetch(base, {
+        method: 'POST',
+        body: 'data=' + encodeURIComponent(q),
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        signal: ctl.signal,
+      })
+      clearTimeout(timer)
+      if (!res.ok) continue
+      const data = await res.json()
+      const names = []
+      for (const el of data.elements || []) {
+        const n = el.tags && el.tags.name
+        if (n && !names.includes(n)) names.push(n)
+      }
+      return names.slice(0, 8)
+    } catch (e) {
+      /* 尝试下一个镜像 */
+    }
+  }
+  return []
+}
+
+// 基础位置候选：街道级地址 + 市/区级地址 + 位置备注，快速返回用于立即渲染。
 // 返回 { lat, lng, names }，names 至少含一个可选项。
-async function tssGetLocCandidates(note) {
+async function tssGetLocBase(note) {
   const loc = await tssGetLocation()
   const names = []
   if (loc.ok && loc.lat && loc.lng) {
-    const street = await tssReverseGeocode(loc.lat, loc.lng, 18)
-    const area = await tssReverseGeocode(loc.lat, loc.lng, 12)
+    const [street, area] = await Promise.all([
+      tssReverseGeocode(loc.lat, loc.lng, 18),
+      tssReverseGeocode(loc.lat, loc.lng, 12),
+    ])
     if (street) names.push(street)
     if (area && area !== street) names.push(area)
   }
   if (note && !names.includes(note)) names.push(note)
   if (names.length === 0) names.push('位置未知')
   return { lat: loc.lat || '', lng: loc.lng || '', names }
+}
+
+// 综合位置候选：基础候选 + 当前定位附近的地点（供无显式位置的兜底路径使用）。
+async function tssGetLocCandidates(note) {
+  const base = await tssGetLocBase(note)
+  if (base.lat && base.lng) {
+    const nearby = await tssNearbyPlaces(base.lat, base.lng)
+    for (const n of nearby) {
+      if (!base.names.includes(n)) base.names.push(n)
+    }
+  }
+  return base
 }
 
 // 解码图片（优先 createImageBitmap 以自动矫正 EXIF 方向）
@@ -268,7 +321,6 @@ async function tssBuildCheckinPayload(img, opts) {
     time,
     lat,
     lng,
-    kind: opts.kind, // '上班' / '下班'
     // 记录对外显示的位置名称（地址/备注/未知），供列表展示
     addr: locText,
   })
@@ -298,13 +350,18 @@ async function tssCamStart(facingMode) {
   return stream
 }
 
-// 实时相机覆盖层：顶部标题/关闭，中部取景，底部 翻转/快门/相册
+// 实时相机：优先内嵌到打卡弹窗的 .checkin-cam-slot 容器（不再单独整页），
+// 无容器时回退为全屏覆盖层。顶部标题/关闭，中部取景，底部 翻转/快门/相册。
 function tssShowCamera(subject, note, kind, onDone, onCancel) {
+  // 相机作为居中卡片渲染在 document.body（不进入 Rabbit 重构的节点树），
+  // 避免与虚拟 DOM 协调冲突；顶部标题/关闭，中部取景，底部 翻转/快门/相册。
   const root = document.createElement('div')
   root.className = 'tss-cam-root'
+  document.body.appendChild(root)
   root.innerHTML =
+    '<div class="tss-cam-embed">' +
     '<div class="tss-cam-top">' +
-    '<span class="tss-cam-title">📷 ' + kind + '打卡</span>' +
+    '<span class="tss-cam-title">📷 打卡</span>' +
     '<button class="tss-cam-close" type="button">✕</button>' +
     '</div>' +
     '<video class="tss-cam-video" autoplay playsinline muted></video>' +
@@ -313,8 +370,8 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     '<button class="tss-cam-flip" type="button">🔄<span>翻转</span></button>' +
     '<button class="tss-cam-shutter" type="button" aria-label="拍照"></button>' +
     '<button class="tss-cam-gallery" type="button">🖼<span>相册</span></button>' +
+    '</div>' +
     '</div>'
-  document.body.appendChild(root)
 
   const video = root.querySelector('.tss-cam-video')
   const locBar = root.querySelector('.tss-cam-loc')
@@ -349,13 +406,23 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     })
   }
   let locCands = []
-  // 解析位置候选并默认选中第一个
-  tssGetLocCandidates(note).then(({ lat, lng, names }) => {
+  // 1) 先渲染基础候选（街道地址/区域/备注），立即响应、不阻塞相机
+  tssGetLocBase(note).then(({ lat, lng, names }) => {
     locCands = names && names.length ? names : ['位置未知']
     selLoc = locCands[0]
     curLat = lat
     curLng = lng
     renderLocBar()
+    // 2) 再异步补充「附近的地点」，供用户自主选择
+    if (lat && lng) {
+      tssNearbyPlaces(lat, lng).then((nearby) => {
+        if (!nearby.length) return
+        for (const n of nearby) {
+          if (!locCands.includes(n)) locCands.push(n)
+        }
+        renderLocBar()
+      })
+    }
   })
 
   const cleanup = () => {
@@ -379,8 +446,7 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
       try {
         const payload = await tssBuildCheckinPayload(canvas, {
           note,
-          kind,
-          badge: kind,
+          badge: '打卡',
           loc: selLoc || note || '位置未知',
           lat: curLat,
           lng: curLng,
@@ -423,6 +489,15 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     })
 }
 
+// 停止相机流并移除相机卡片（供关闭打卡弹窗时释放摄像头）
+globalThis.__tss_stopCamera = () => {
+  try {
+    tssCamStop()
+  } catch (e) {}
+  const r = document.querySelector('.tss-cam-root')
+  if (r && r.parentNode) r.parentNode.removeChild(r)
+}
+
 // 文件选择兜底（移动端 capture=environment 仍会唤起本机相机）
 function tssPickFile(subject, note, kind, onDone, onCancel) {
   try {
@@ -454,8 +529,7 @@ function tssPickFile(subject, note, kind, onDone, onCancel) {
           const payload = await tssBuildCheckinPayload(img, {
             subject,
             note,
-            kind,
-            badge: kind,
+            badge: '打卡',
           })
           finish(onDone, payload)
         } catch (e) {

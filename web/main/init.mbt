@@ -23,7 +23,6 @@ fn initial_model() -> Model {
     show_checkin: false,
     selected_checkin: 0,
     checkin_note: "",
-    checkin_kind: ClockIn,
   }
   let model = match @lib.parse_template_rows(get_default_template()) {
     Ok(sheet) =>

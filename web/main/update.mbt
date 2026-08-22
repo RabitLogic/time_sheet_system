@@ -58,8 +58,11 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
     ToggleRate => ({ ..model, show_rate: !model.show_rate }, none)
     ClearStatus => ({ ..model, status: "" }, none)
     OpenCheckin => ({ ..model, show_checkin: true, selected_checkin: 0 }, none)
-    CloseCheckin => ({ ..model, show_checkin: false }, none)
-    SetCheckinKind(k) => ({ ..model, checkin_kind: k }, none)
+    CloseCheckin =>
+      (
+        { ..model, show_checkin: false },
+        @cmd.custom_cmd(_ => stop_checkin_camera()),
+      )
     TakeCheckin => take_checkin_action(model, emit)
     CheckinResult(json) => add_checkin(model, json)
     CheckinCancel => ({ ..model, status: "已取消打卡" }, none)

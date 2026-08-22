@@ -55,6 +55,17 @@ extern "js" fn take_checkin(
   #| }
 
 ///|
+/// 关闭打卡弹窗时停止内嵌相机流，避免后台继续占用摄像头。
+extern "js" fn stop_checkin_camera() -> Unit =
+  #| () => {
+  #|   try {
+  #|     if (globalThis.__tss_stopCamera) {
+  #|       globalThis.__tss_stopCamera()
+  #|     }
+  #|   } catch (e) { }
+  #| }
+
+///|
 /// 保存/下载一张带水印的打卡照片（浏览器下载 / Electron 另存为 / 原生分享面板）。
 extern "js" fn save_checkin_photo(data_url : String, filename : String) -> Unit =
   #| (dataUrl, filename) => {

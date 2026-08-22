@@ -4,13 +4,13 @@
 
 ///|
 /// 打卡弹窗：预览当前照片、位置备注、拍照/保存按钮、本月记录列表。
+/// 相机作为居中卡片由 JS 注入，避免打断 Rabbit 的视频/位置交互。
 fn checkin_modal(emit : Emit[Msg], model : Model) -> Html {
   if model.show_checkin {
     div(class="checkin-root") <| [
       div(class="checkin-overlay", on_click=emit(CloseCheckin), nothing),
       div(class="checkin-panel") <| [
         checkin_head(emit),
-        checkin_kind_selector(emit, model),
         checkin_preview(model),
         checkin_note_field(emit, model),
         checkin_actions(emit, model),
@@ -31,31 +31,9 @@ fn checkin_head(emit : Emit[Msg]) -> Html {
 }
 
 ///|
-/// 上班/下班 打卡类型切换。
-fn checkin_kind_selector(emit : Emit[Msg], model : Model) -> Html {
-  div(class="checkin-kind") <| [
-    kind_button(emit, model, ClockIn),
-    kind_button(emit, model, ClockOut),
-  ]
-}
-
-///|
-fn kind_button(emit : Emit[Msg], model : Model, kind : CheckinKind) -> Html {
-  let cls = if model.checkin_kind == kind {
-    "checkin-kind-btn active"
-  } else {
-    "checkin-kind-btn"
-  }
-  button(class=cls, on_click=emit(SetCheckinKind(kind)), kind.label())
-}
-
-///|
-/// 打卡类型的角标（上班=绿色/白班，下班=紫色/夜班）。
-fn kind_badge(kind : CheckinKind) -> Html {
-  match kind {
-    ClockIn => span(class="badge day", "上班")
-    ClockOut => span(class="badge night", "下班")
-  }
+/// 打卡角标：统一为「打卡」。
+fn kind_badge() -> Html {
+  span(class="badge day", "打卡")
 }
 
 ///|
@@ -70,7 +48,7 @@ fn checkin_preview(model : Model) -> Html {
       img(class="checkin-photo", src=c.photo, alt=c.time, loading="lazy"),
       div(class="checkin-meta") <| [
         div(class="checkin-meta-line") <| [
-          kind_badge(c.kind),
+          kind_badge(),
           strong(c.time),
         ],
         span(checkin_loc_text(c)),
@@ -104,11 +82,7 @@ fn checkin_note_field(emit : Emit[Msg], model : Model) -> Html {
 fn checkin_actions(emit : Emit[Msg], model : Model) -> Html {
   let has = model.checkins.length() > 0
   div(class="checkin-actions") <| [
-    button(
-      class="btn checkin-take",
-      on_click=emit(TakeCheckin),
-      "📷 \{model.checkin_kind.label()}打卡",
-    ),
+    button(class="btn checkin-take", on_click=emit(TakeCheckin), "📷 打卡"),
     div(class="checkin-actions-row") <| [
       button(
         class="btn checkin-sub",
@@ -160,7 +134,7 @@ fn checkin_item(emit : Emit[Msg], model : Model, i : Int) -> Html {
     ],
     div(class="checkin-item-info") <| [
       div(class="checkin-item-line") <| [
-        kind_badge(c.kind),
+        kind_badge(),
         strong(c.time),
       ],
       span(checkin_loc_text(c)),
@@ -200,17 +174,17 @@ fn take_checkin_action(model : Model, emit : Emit[Msg]) -> (Model, Cmd) {
     take_checkin(
       model.subject,
       model.checkin_note,
-      model.checkin_kind.label(),
+      "打卡",
       payload => scheduler.add(emit(CheckinResult(payload))),
       () => scheduler.add(emit(CheckinCancel)),
     )
   })
-  ({ ..model, status: "正在调用相机…" }, cmd)
+  // 不改变 status（避免 3 秒 toast 定时器触发重渲染）
+  (model, cmd)
 }
 
 ///|
-/// 收到相机回调：解析 JSON，插入记录（新记录在前）并持久化，
-/// 同时把打卡日期/时间同步到当天日历的上下班时间。
+/// 收到相机回调：解析 JSON，插入记录（新记录在前）并持久化。
 fn add_checkin(model : Model, json : String) -> (Model, Cmd) {
   match parse_checkin(json) {
     Some(c) => {
@@ -218,18 +192,17 @@ fn add_checkin(model : Model, json : String) -> (Model, Cmd) {
       for old in model.checkins {
         checkins.push(old)
       }
-      let (days, selected_day) = sync_checkin_day(model, c)
+      let selected_day = checkin_selected_day(model, c)
       save_checkins(model.year, model.month, checkins_to_json(checkins))
-      save_current({ ..model, days, })
+      save_current(model)
       (
         {
           ..model,
           checkins,
-          days,
           selected_day,
           selected_checkin: 0,
           show_checkin: true,
-          status: "\{c.kind.label()}打卡成功，已同步上下班时间",
+          status: "打卡成功",
         },
         none,
       )
@@ -239,33 +212,20 @@ fn add_checkin(model : Model, json : String) -> (Model, Cmd) {
 }
 
 ///|
-/// 把打卡的日期/时间同步到日历当天：上班 → 上班时间，下班 → 下班时间。
-/// 仅当打卡日期属于当前显示的月份才同步，返回 (新 days, 选中日)。
-fn sync_checkin_day(model : Model, c : Checkin) -> (Array[@lib.DayData], Int) {
+/// 若打卡日期属于当前显示的月份，返回该日用于高亮；否则保持原选中日。
+fn checkin_selected_day(model : Model, c : Checkin) -> Int {
   let parts = c.date.split("-").to_array()
   if parts.length() != 3 {
-    return (model.days, model.selected_day)
+    return model.selected_day
   }
   let y = @lib.parse_int_safe(parts[0].to_owned()).unwrap_or(0)
   let m = @lib.parse_int_safe(parts[1].to_owned()).unwrap_or(0)
   let d = @lib.parse_int_safe(parts[2].to_owned()).unwrap_or(0)
-  if y != model.year || m != model.month || d < 1 || d > 31 {
-    return (model.days, model.selected_day)
+  if y == model.year && m == model.month && d >= 1 && d <= 31 {
+    d
+  } else {
+    model.selected_day
   }
-  // "YYYY-MM-DD HH:MM:SS" 取 HH:MM（字符串切片返回 StringView，转 String）
-  let hhmm = if c.time.length() >= 16 { c.time[11:16].to_owned() } else { "" }
-  let days : Array[@lib.DayData] = model.days.map(day => {
-    if day.day == d {
-      if c.kind == ClockIn {
-        { day: day.day, clock_in: hhmm, clock_out: day.clock_out }
-      } else {
-        { day: day.day, clock_in: day.clock_in, clock_out: hhmm }
-      }
-    } else {
-      day
-    }
-  })
-  (days, d)
 }
 
 ///|
@@ -364,7 +324,6 @@ fn checkins_to_json(checkins : Array[Checkin]) -> String {
     arr.push(
       Json::object(
         Map::from_array([
-          ("kind", Json::string(c.kind.label())),
           ("date", Json::string(c.date)),
           ("time", Json::string(c.time)),
           ("lat", Json::string(c.lat)),
@@ -379,23 +338,12 @@ fn checkins_to_json(checkins : Array[Checkin]) -> String {
 }
 
 ///|
-/// 从 JSON 字符串解析打卡类型（旧记录无 kind 时按上班处理）。
-fn parse_kind(s : String) -> CheckinKind {
-  if s == "下班" {
-    ClockOut
-  } else {
-    ClockIn
-  }
-}
-
-///|
 /// 解析单条打卡结果 JSON；失败返回 None。
 fn parse_checkin(json : String) -> Checkin? {
   let parsed = @json.parse(json) catch { _ => return None }
   match parsed {
     Object(map) =>
       Some({
-        kind: parse_kind(jstr(map, "kind", "")),
         date: jstr(map, "date", ""),
         time: jstr(map, "time", ""),
         lat: jstr(map, "lat", ""),
@@ -420,7 +368,6 @@ fn load_checkins_model(year : Int, month : Int) -> Array[Checkin] {
         match item {
           Object(m) =>
             checkins.push({
-              kind: parse_kind(jstr(m, "kind", "")),
               date: jstr(m, "date", ""),
               time: jstr(m, "time", ""),
               lat: jstr(m, "lat", ""),

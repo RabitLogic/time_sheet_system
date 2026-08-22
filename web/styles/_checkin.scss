@@ -37,35 +37,7 @@
   font-size: 16px;
 }
 
-// 上班/下班 类型切换
-.checkin-kind {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
-  padding: 4px;
-  background: #eef2f7;
-  border-radius: $radius-sm;
-}
-
-.checkin-kind-btn {
-  flex: 1;
-  border: none;
-  background: transparent;
-  color: color('muted');
-  font-size: 14px;
-  font-weight: 600;
-  padding: 8px 0;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-
-  &.active {
-    background: color('card');
-    color: color('primary');
-    box-shadow: $shadow;
-  }
-}
-
+// 上班/下班 类型切换（已移除，保留占位以防误用）
 .checkin-close {
   border: none;
   background: transparent;
@@ -273,14 +245,38 @@
   flex-shrink: 0;
 }
 
-// ===== 实时相机覆盖层（JS 创建，前后摄像头切换）=====
+// ===== 实时相机：居中卡片（不再整页覆盖，减少切换卡顿）=====
 .tss-cam-root {
   position: fixed;
-  inset: 0;
-  z-index: 1200;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(94vw, 520px);
+  max-height: 86vh;
+  z-index: 1300;
   background: #000;
+  border-radius: $radius-lg;
+  overflow-y: auto;
+  box-shadow: $shadow-lg;
   display: flex;
   flex-direction: column;
+}
+
+.tss-cam-embed {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tss-cam-root .tss-cam-embed {
+  flex: 1;
+}
+
+.tss-cam-root .tss-cam-video {
+  flex: none;
+  width: 100%;
+  height: 50vh;
+  min-height: 220px;
 }
 
 .tss-cam-top {
@@ -310,7 +306,6 @@
 }
 
 .tss-cam-video {
-  flex: 1;
   width: 100%;
   min-height: 0;
   object-fit: cover;
@@ -335,7 +330,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 76px;
+  max-height: 108px;
   overflow-y: auto;
 }
 

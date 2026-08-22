@@ -25,7 +25,6 @@ enum Msg {
   ClearStatus
   OpenCheckin
   CloseCheckin
-  SetCheckinKind(CheckinKind)
   TakeCheckin
   CheckinResult(String)
   CheckinCancel
@@ -60,7 +59,6 @@ struct Model {
   show_checkin : Bool
   selected_checkin : Int
   checkin_note : String
-  checkin_kind : CheckinKind
 } derive(Eq)
 
 ///|
@@ -80,7 +78,6 @@ enum ShiftType {
 ///|
 /// 一条水印打卡记录：带时间/位置水印的照片 + 拍摄时的定位信息。
 struct Checkin {
-  kind : CheckinKind // 上班 / 下班
   date : String // 打卡日期 YYYY-MM-DD
   time : String // 打卡时间 YYYY-MM-DD HH:MM:SS
   lat : String // 纬度（未知为空）
@@ -88,19 +85,3 @@ struct Checkin {
   addr : String // 反地理编码地址（尽力而为，可能为空）
   photo : String // 已加水的 JPEG dataURL
 } derive(Eq)
-
-///|
-/// 打卡类型：上班 / 下班。
-enum CheckinKind {
-  ClockIn
-  ClockOut
-} derive(Eq)
-
-///|
-/// 打卡类型的中文标签与水印角标文字。
-fn CheckinKind::label(self : CheckinKind) -> String {
-  match self {
-    ClockIn => "上班"
-    ClockOut => "下班"
-  }
-}
