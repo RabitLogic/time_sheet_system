@@ -9,7 +9,6 @@ using @views {
   dialog_host,
   divider,
   empty,
-  form_field,
   grid,
   icon,
   overlay,
@@ -171,17 +170,25 @@ fn info_section(model : Model, content_w : Double) -> @moui.View[Msg] {
 }
 
 ///|
-/// 带标签的单输入字段（width 为字段总宽，输入框占 width-30）。
+/// 带标签的单输入字段（标签在左、输入在右，对齐 Electron .field/.day-field）。
+/// width 为字段总宽，输入框占 width - 标签宽 - 间距。
 fn field(
   label_text : String,
   value : String,
   mk : (String) -> Msg,
   width : Double,
 ) -> @moui.View[Msg] {
-  form_field(
-    label=label_text,
-    child=text_field(value, on_input=mk, width=(width - 30.0).max(64.0)),
-    width~,
+  let label_w = text_width(label_text, 14.0)
+  let input_w = (width - label_w - 8.0).max(56.0)
+  row(
+    [
+      text(label_text, width=label_w, align=@core.TextAlign::TextStart)
+      .font(@core.FontSpec::new(size=14.0))
+      .foreground(c_muted()),
+      text_field(value, on_input=mk, width=input_w),
+    ],
+    spacing=8,
+    align=@style.CrossAlign::Center,
   )
 }
 
@@ -195,12 +202,12 @@ fn rate_field(model : Model, total_w : Double) -> @moui.View[Msg] {
         "工价(元/H)",
         masked_int(shown, model.rate),
         s => SetRate(s),
-        (total_w - 48.0).max(96.0),
+        (total_w - 44.0).max(120.0),
       ),
       eye_btn(ToggleRate, shown),
     ],
     spacing=4,
-    align=@style.CrossAlign::End,
+    align=@style.CrossAlign::Center,
   )
 }
 
@@ -229,9 +236,9 @@ fn time_field(
   open : Msg,
 ) -> @moui.View[Msg] {
   row(
-    [field(label_text, value, mk, 140.0), icon_btn("🕒", open)],
+    [field(label_text, value, mk, 160.0), icon_btn("🕒", open)],
     spacing=4,
-    align=@style.CrossAlign::End,
+    align=@style.CrossAlign::Center,
   )
 }
 

@@ -105,10 +105,18 @@ pub fn f_stat() -> @core.FontSpec {
 }
 
 ///|
-/// 按字号粗略估算单行文本宽度（字符数 × 字号 × 0.95 + 8）。
+/// 按字号估算单行文本宽度（CJK ≈ size，ASCII ≈ 0.55*size，加 8px 内边距）。
 /// 给 text 一个贴合内容的宽度，避免默认 160px 撑破横向布局。
 pub fn text_width(s : String, size : Double) -> Double {
-  s.length().to_double() * size * 0.95 + 8.0
+  let mut w = 0.0
+  for c in s {
+    if c >= '\u{4E00}' && c <= '\u{9FFF}' {
+      w += size
+    } else {
+      w += size * 0.55
+    }
+  }
+  w + 8.0
 }
 
 ///|
