@@ -183,18 +183,16 @@ test "check-in syncs time to calendar day" {
 }
 
 ///|
-test "check-in open, kind, take and delete" {
+test "check-in open, auto kind, take and delete" {
   assert_eq(checkin_kind_label(CheckinKind::ClockIn), "上班")
   assert_eq(checkin_kind_label(CheckinKind::ClockOut), "下班")
-  let m = update(
-    update(Model::new(), OpenCheckin),
-    SetCheckinKind(CheckinKind::ClockOut),
-  )
+  let m = update(Model::new(), OpenCheckin)
   assert_eq(m.show_checkin, true)
-  assert_true(m.checkin_kind == CheckinKind::ClockOut)
+  // 打开打卡自动开启摄像头并自动判定类型（当天尚未打卡 → 上班）
+  assert_true(m.checkin_kind == CheckinKind::ClockIn)
   let m2 = update(m, TakeCheckin)
   assert_eq(m2.checkins.length(), 1)
-  assert_true(m2.checkins[0].kind == CheckinKind::ClockOut)
+  assert_true(m2.checkins[0].kind == CheckinKind::ClockIn)
   assert_true(m2.toast is Some(_))
   assert_eq(update(m2, DeleteCheckin(0)).checkins.length(), 0)
   assert_eq(update(m2, CloseCheckin).show_checkin, false)

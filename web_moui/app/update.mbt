@@ -46,7 +46,9 @@ pub fn update(model : Model, msg : Msg) -> Model {
         show_checkin: true,
         checkin_note: "",
         selected_checkin: 0,
-        camera: parse_camera_state(camera_status_host()),
+        checkin_kind: auto_checkin_kind(model),
+        // 打开打卡即自动开启摄像头，预览框直接显示实时画面
+        camera: parse_camera_state(camera_request_host(false)),
       }
     CloseCheckin =>
       {
@@ -197,47 +199,37 @@ fn copy_prev_day(days : Array[@lib.DayData], day : Int) -> Array[@lib.DayData] {
 
 ///|
 /// 打卡：记录当前日期时间 + 类型 + 备注，并把时间同步到日历当天上/下班。
-/// 仅记时（TakeCheckin）只记录时间，不拍照；拍照打卡见 capture_photo_step。
 fn take_checkin(model : Model) -> Model {
   record_checkin(
     model,
     "",
-    "\{checkin_kind_label(model.checkin_kind)}打卡成功，已记录时间",
+    "\{checkin_kind_label(auto_checkin_kind(model))}打卡成功，已记录时间",
   )
 }
 
 ///|
-/// 拍照打卡：抓拍当前画面（加水印）并记录打卡。
-/// 摄像头已开启且抓拍成功 → 记录带水印照片的打卡；
-/// 否则提示先开启摄像头，避免"重复打卡"。
+/// 拍照打卡（快门）：抓拍当前画面（加水印）并记录打卡。
+/// 直接调用抓拍（JS 侧按真实摄像头状态判断是否就绪），
+/// 成功 → 记录带水印照片的打卡；失败 → 提示稍候。
 fn capture_photo_step(model : Model) -> Model {
-  match model.camera {
-    Active => {
-      let dataURL = camera_capture_host(watermark_text(model))
-      if dataURL != "" {
-        record_checkin(
-          model,
-          dataURL,
-          "\{checkin_kind_label(model.checkin_kind)}打卡成功，已生成水印照片",
-        )
-      } else {
-        { ..model, toast: Some("拍照失败，请重试") }
-      }
-    }
-    _ =>
-      {
-        ..model,
-        camera: parse_camera_state(camera_status_host()),
-        toast: Some("请先开启摄像头，或点击「仅记时」"),
-      }
+  let dataURL = camera_capture_host(watermark_text(model))
+  if dataURL != "" {
+    record_checkin(
+      model,
+      dataURL,
+      "\{checkin_kind_label(auto_checkin_kind(model))}打卡成功，已生成水印照片",
+    )
+  } else {
+    { ..model, toast: Some("摄像头未就绪，请稍候再试") }
   }
 }
 
 ///|
 /// 通用打卡记录：写入打卡（photo 可为空）、同步日历上/下班、清空备注。
 fn record_checkin(model : Model, photo : String, toast : String) -> Model {
+  let kind = auto_checkin_kind(model)
   let c = {
-    kind: model.checkin_kind,
+    kind,
     date: get_today_host(),
     time: get_now_host(),
     note: model.checkin_note,
@@ -256,6 +248,18 @@ fn record_checkin(model : Model, photo : String, toast : String) -> Model {
     selected_checkin: 0,
     checkin_note: "",
     toast: Some(toast),
+  }
+}
+
+///|
+/// 自动判定打卡类型：当天尚未打卡（上班时间为空）→ 上班；否则 → 下班。
+/// （已移除手动选择上班/下班，打开打卡即单键快门。）
+fn auto_checkin_kind(model : Model) -> CheckinKind {
+  let d = day_data(model, model.selected_day)
+  if d.clock_in == "" {
+    CheckinKind::ClockIn
+  } else {
+    CheckinKind::ClockOut
   }
 }
 
@@ -282,7 +286,7 @@ pub fn parse_camera_state(s : String) -> CameraState {
 ///|
 /// 构造水印文字：打卡类型 + 当前位置定位（GPS 优先，无定位时回退位置备注） + 打卡时间。
 fn watermark_text(model : Model) -> String {
-  let kind = checkin_kind_label(model.checkin_kind)
+  let kind = checkin_kind_label(auto_checkin_kind(model))
   let gps = camera_location_host()
   let loc = if gps != "" {
     gps
