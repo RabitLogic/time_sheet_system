@@ -911,13 +911,14 @@ fn checkin_popup(model : Model, w : Double) -> @moui.View[Msg] {
           align=@style.CrossAlign::Center,
         ),
         camera_preview(model, inner_w, preview_h),
+        location_row(model, inner_w),
         field(
           "位置备注",
           model.checkin_note,
           s => SetCheckinNote(s),
           inner_w,
         ),
-        // 快门：全宽主按钮，拍照并记录打卡
+        // 快门：全宽主按钮，拍照并保存到本地（不记录）
         primary_btn(
           row(
             [
@@ -927,8 +928,8 @@ fn checkin_popup(model : Model, w : Double) -> @moui.View[Msg] {
                 color=@core.Color::rgba(r=1.0, g=1.0, b=1.0),
               ),
               text(
-                "📸 拍照打卡",
-                width=text_width("📸 拍照打卡", 14.0),
+                "📸 拍照并保存",
+                width=text_width("📸 拍照并保存", 14.0),
               ).foreground(@core.Color::rgba(r=1.0, g=1.0, b=1.0)),
             ],
             spacing=6,
@@ -936,7 +937,6 @@ fn checkin_popup(model : Model, w : Double) -> @moui.View[Msg] {
           ),
           CapturePhoto,
         ),
-        checkin_list(model),
       ],
       spacing=12,
       align=@style.CrossAlign::Stretch,
@@ -1022,6 +1022,31 @@ fn camera_preview(model : Model, w : Double, h : Double) -> @moui.View[Msg] {
 }
 
 ///|
+/// 当前位置显示行：GPS 定位（无则回退位置备注），供照片水印预览。
+fn location_row(model : Model, _w : Double) -> @moui.View[Msg] {
+  let loc = if model.camera_location != "" {
+    model.camera_location
+  } else if model.checkin_note != "" {
+    model.checkin_note
+  } else {
+    "定位获取中…"
+  }
+  row(
+    [
+      icon(@style.IconName::Info, size=14.0, color=c_muted()),
+      text(
+        "当前位置：\{loc}",
+        width=text_width("当前位置：\{loc}", 13.0),
+      )
+      .caption()
+      .foreground(c_muted()),
+    ],
+    spacing=6,
+    align=@style.CrossAlign::Center,
+  )
+}
+
+///|
 pub fn camera_status_label(state : CameraState) -> String {
   match state {
     Idle => "未启动"
@@ -1039,106 +1064,6 @@ pub fn camera_status_label(state : CameraState) -> String {
 fn primary_btn(content : @moui.View[Msg], msg : Msg) -> @moui.View[Msg] {
   container(content, padding=9, corner_radius=8.0, background=c_primary()).on_tap(
     msg,
-  )
-}
-
-///|
-/// 打卡类型徽章（上班绿 / 下班紫，与白/夜班徽章同色）。
-fn checkin_kind_badge(kind : CheckinKind) -> @moui.View[Msg] {
-  match kind {
-    CheckinKind::ClockIn =>
-      pill_badge(
-        "上班",
-        fg=c_day(),
-        bg=@core.Color::rgba(r=0.925, g=0.992, b=0.961),
-        bd=@core.Color::rgba(r=0.655, g=0.953, b=0.816),
-      )
-    CheckinKind::ClockOut =>
-      pill_badge(
-        "下班",
-        fg=c_night(),
-        bg=@core.Color::rgba(r=0.961, g=0.953, b=1.0),
-        bd=@core.Color::rgba(r=0.867, g=0.839, b=0.996),
-      )
-  }
-}
-
-///|
-/// 打卡记录列表（新记录在前）。
-fn checkin_list(model : Model) -> @moui.View[Msg] {
-  if model.checkins.length() == 0 {
-    text(
-      "还没有打卡记录。点击「拍照打卡」拍照并记录当前时间与位置。",
-      width=text_width(
-        "还没有打卡记录。点击「拍照打卡」拍照并记录当前时间与位置。",
-        13.0,
-      ),
-    )
-    .caption()
-    .foreground(c_muted())
-  } else {
-    let items : Array[@moui.View[Msg]] = []
-    for i in 0..<model.checkins.length() {
-      items.push(checkin_item(model.checkins[i], i))
-    }
-    column(items, spacing=8)
-  }
-}
-
-///|
-fn checkin_item(c : Checkin, i : Int) -> @moui.View[Msg] {
-  let loc = if c.note != "" { c.note } else { "位置未知" }
-  let thumb = if c.photo != "" {
-    @views.image(
-      c.photo,
-      width=44.0,
-      height=44.0,
-      corner_radius=8.0,
-      fit=@core.ImageFit::Cover,
-    )
-  } else {
-    container(
-      text("📷", width=44.0, height=44.0, align=@core.TextAlign::TextCenter)
-      .caption()
-      .foreground(c_muted()),
-      width=44.0,
-      height=44.0,
-      corner_radius=8.0,
-      background=c_card_slate(),
-      border=Some(border_style()),
-    )
-  }
-  row(
-    [
-      thumb,
-      checkin_kind_badge(c.kind),
-      column(
-        [
-          text(
-            "\{c.date} \{c.time}",
-            width=text_width("\{c.date} \{c.time}", 14.0),
-            align=@core.TextAlign::TextStart,
-          )
-          .font(@core.FontSpec::new(size=14.0))
-          .foreground(c_text()),
-          text(
-            loc,
-            width=text_width(loc, 13.0),
-            align=@core.TextAlign::TextStart,
-          )
-          .caption()
-          .foreground(c_muted()),
-        ],
-        align=@style.CrossAlign::Start,
-        spacing=2,
-      ),
-      ghost_btn(
-        icon(@style.IconName::Trash, size=16.0, color=c_muted()),
-        DeleteCheckin(i),
-      ),
-    ],
-    spacing=10,
-    align=@style.CrossAlign::Center,
   )
 }
 

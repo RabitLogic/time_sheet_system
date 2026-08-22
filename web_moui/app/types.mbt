@@ -24,6 +24,7 @@ pub struct Model {
   show_checkin : Bool
   checkin_kind : CheckinKind
   checkin_note : String
+  camera_location : String
   checkins : Array[Checkin]
   selected_checkin : Int
   camera : CameraState

@@ -84,6 +84,11 @@ extern "wasm" fn ts_camera_flip_id() -> Int = "moui_camera" "flip"
 extern "wasm" fn ts_camera_location_id() -> Int = "moui_camera" "get_location"
 
 ///|
+/// 把含水印照片 dataURL 保存到本地（JS 侧触发下载）。
+#cfg(target="wasm-gc")
+extern "wasm" fn ts_camera_save_id(handle : WebString) -> Unit = "moui_camera" "save"
+
+///|
 /// 把 MoonBit String 逐字符写入 JS 句柄。
 #cfg(target="wasm-gc")
 fn to_web_string(s : String) -> WebString {
@@ -197,6 +202,12 @@ fn camera_location_host() -> String {
 }
 
 ///|
+#cfg(target="wasm-gc")
+fn camera_save_host(dataURL : String) -> Unit {
+  ts_camera_save_id(to_web_string(dataURL))
+}
+
+///|
 #cfg(target="native")
 fn camera_request_host(_facing : Bool) -> String {
   "unsupported"
@@ -230,6 +241,12 @@ fn camera_flip_host() -> String {
 #cfg(target="native")
 fn camera_location_host() -> String {
   ""
+}
+
+///|
+#cfg(target="native")
+fn camera_save_host(_dataURL : String) -> Unit {
+  ()
 }
 
 ///|

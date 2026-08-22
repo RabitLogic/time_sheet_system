@@ -236,8 +236,8 @@ test "check-in dialog renders when open" {
   let cmds = runtime.draw_commands()
   assert_true(has_text(cmds, "水印打卡"))
   assert_true(has_text(cmds, "位置备注"))
-  assert_true(has_text(cmds, "上班"))
-  assert_true(has_text(cmds, "下班"))
+  assert_true(has_text(cmds, "拍照并保存"))
+  assert_true(has_text(cmds, "当前位置"))
 }
 
 ///|

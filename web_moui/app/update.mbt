@@ -47,6 +47,7 @@ pub fn update(model : Model, msg : Msg) -> Model {
         checkin_note: "",
         selected_checkin: 0,
         checkin_kind: auto_checkin_kind(model),
+        camera_location: camera_location_host(),
         // 打开打卡即自动开启摄像头，预览框直接显示实时画面
         camera: parse_camera_state(camera_request_host(false)),
       }
@@ -208,17 +209,19 @@ fn take_checkin(model : Model) -> Model {
 }
 
 ///|
-/// 拍照打卡（快门）：抓拍当前画面（加水印）并记录打卡。
+/// 拍照打卡（快门）：抓拍当前画面（加水印）并保存到本地，不记录打卡。
 /// 直接调用抓拍（JS 侧按真实摄像头状态判断是否就绪），
-/// 成功 → 记录带水印照片的打卡；失败 → 提示稍候。
+/// 成功 → 保存图片到本地并提示；失败 → 提示稍候。
 fn capture_photo_step(model : Model) -> Model {
   let dataURL = camera_capture_host(watermark_text(model))
   if dataURL != "" {
-    record_checkin(
-      model,
-      dataURL,
-      "\{checkin_kind_label(auto_checkin_kind(model))}打卡成功，已生成水印照片",
-    )
+    camera_save_host(dataURL)
+    {
+      ..model,
+      camera: Active,
+      camera_location: camera_location_host(),
+      toast: Some("照片已保存到本地"),
+    }
   } else {
     { ..model, toast: Some("摄像头未就绪，请稍候再试") }
   }
@@ -435,6 +438,7 @@ pub fn Model::new() -> Model {
     show_checkin: false,
     checkin_kind: CheckinKind::ClockIn,
     checkin_note: "",
+    camera_location: "",
     checkins: [],
     selected_checkin: 0,
     camera: Idle,

@@ -437,6 +437,27 @@
           updateLocation();
           return camPut(camLocation);
         },
+        // 把含水印的 dataURL 保存到本地（触发浏览器下载为图片文件）。
+        save(handle) {
+          const dataURL = camRead(handle);
+          tsStrings.delete(handle);
+          if (!dataURL) return;
+          try {
+            const a = document.createElement("a");
+            a.href = dataURL;
+            const d = new Date();
+            const pad = (n) => String(n).padStart(2, "0");
+            const ts =
+              `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}` +
+              `_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+            a.download = `水印打卡_${ts}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          } catch (e) {
+            console.error("[camera:save]", e);
+          }
+        },
       };
 
       // 窗口尺寸变化时立即重对齐摄像头预览
