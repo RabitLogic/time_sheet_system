@@ -40,6 +40,48 @@ pub fn update(model : Model, msg : Msg) -> Model {
       { ..model, days: set_day(model.days, day, t, is_out), open_picker: None }
     ShowToast(msg) => { ..model, toast: Some(msg) }
     DismissToast => { ..model, toast: None }
+    OpenCheckin =>
+      {
+        ..model,
+        show_checkin: true,
+        checkin_note: "",
+        selected_checkin: 0,
+        camera: parse_camera_state(camera_status_host()),
+      }
+    CloseCheckin =>
+      {
+        ..model,
+        show_checkin: false,
+        camera: parse_camera_state(camera_stop_with_status()),
+      }
+    SetCheckinKind(kind) => { ..model, checkin_kind: kind }
+    SetCheckinNote(s) => { ..model, checkin_note: s }
+    TakeCheckin => take_checkin(model)
+    DeleteCheckin(i) => { ..model, checkins: delete_checkin(model.checkins, i) }
+    SelectCheckin(i) => { ..model, selected_checkin: i }
+    RequestCamera =>
+      { ..model, camera: parse_camera_state(camera_request_host(false)) }
+    StopCamera =>
+      {
+        ..model,
+        camera: match camera_stop_with_status() {
+          "active" => Idle
+          s => parse_camera_state(s)
+        },
+      }
+    FlipCamera => { ..model, camera: parse_camera_state(camera_flip_host()) }
+    CapturePhoto => capture_photo_step(model)
+    CameraCaptured(dataURL) =>
+      {
+        ..model,
+        camera: if dataURL != "" {
+          Active
+        } else {
+          parse_camera_state(camera_status_host())
+        },
+      }
+    CameraFailed(msg) => { ..model, camera: Error, toast: Some(msg) }
+    ClearPhoto => { ..model, camera: Active }
   }
 }
 
@@ -93,7 +135,9 @@ fn should_save(msg : Msg) -> Bool {
     | SetDayOut(_, _)
     | ClearDay(_)
     | CopyPrevDay(_)
-    | PickTime(_, _, _) => true
+    | PickTime(_, _, _)
+    | TakeCheckin
+    | DeleteCheckin(_) => true
     _ => false
   }
 }
@@ -148,6 +192,174 @@ fn copy_prev_day(days : Array[@lib.DayData], day : Int) -> Array[@lib.DayData] {
         }
       })
     None => days
+  }
+}
+
+///|
+/// 打卡：记录当前日期时间 + 类型 + 备注，并把时间同步到日历当天上/下班。
+fn take_checkin(model : Model) -> Model {
+  let date = get_today_host()
+  let time = get_now_host()
+  let photo = camera_take_snapshot(model.camera)
+  let c = {
+    kind: model.checkin_kind,
+    date,
+    time,
+    note: model.checkin_note,
+    photo,
+  }
+  let checkins : Array[Checkin] = [c]
+  for old in model.checkins {
+    checkins.push(old)
+  }
+  let (days, selected_day) = sync_checkin_day(model, c)
+  {
+    ..model,
+    checkins,
+    days,
+    selected_day,
+    selected_checkin: 0,
+    checkin_note: "",
+    toast: Some(
+      "\{checkin_kind_label(c.kind)}打卡成功，已同步上下班时间",
+    ),
+  }
+}
+
+///|
+/// 拍照步骤：调用 camera_capture_host 抓拍当前画面；摄像头未就绪时显示提示。
+fn capture_photo_step(model : Model) -> Model {
+  let dataURL = camera_capture_host(watermark_text(model))
+  if dataURL != "" {
+    {
+      ..model,
+      camera: Active,
+      toast: Some("拍照成功，已生成水印照片"),
+    }
+  } else {
+    {
+      ..model,
+      camera: parse_camera_state(camera_status_host()),
+      toast: Some("摄像头未就绪，请稍候再试"),
+    }
+  }
+}
+
+///|
+/// 摄像头就绪时取一帧快照写入最新的打卡记录；否则返回空串（保持原打卡流程）。
+fn camera_take_snapshot(state : CameraState) -> String {
+  match state {
+    Active => camera_capture_host(watermark_for_state(state))
+    _ => ""
+  }
+}
+
+///|
+fn watermark_for_state(_state : CameraState) -> String {
+  ""
+}
+
+///|
+/// 关闭摄像头时同步把最新状态拉回模型，避免旧状态残留。
+fn camera_stop_with_status() -> String {
+  camera_stop_host()
+  camera_status_host()
+}
+
+///|
+/// 依据 JS 侧返回的状态字符串映射到 CameraState 枚举。
+pub fn parse_camera_state(s : String) -> CameraState {
+  match s {
+    "requesting" => Requesting
+    "active" => Active
+    "denied" => Denied
+    "unsupported" => Unsupported
+    "error" => Error
+    _ => Idle
+  }
+}
+
+///|
+/// 构造水印文字：打卡类型 + 当前位置定位（GPS 优先，无定位时回退位置备注） + 打卡时间。
+fn watermark_text(model : Model) -> String {
+  let kind = checkin_kind_label(model.checkin_kind)
+  let gps = camera_location_host()
+  let loc = if gps != "" {
+    gps
+  } else if model.checkin_note != "" {
+    model.checkin_note
+  } else {
+    "位置未知"
+  }
+  let date = get_today_host()
+  let time = get_now_host()
+  "\{kind} | \{loc} | \{date} \{time}"
+}
+
+///|
+/// 把打卡时间同步到日历当天：上班 → 上班时间，下班 → 下班时间。
+/// 仅当打卡日期属于当前显示月份才同步，返回 (新 days, 选中日)。
+pub fn sync_checkin_day(
+  model : Model,
+  c : Checkin,
+) -> (Array[@lib.DayData], Int) {
+  let parts = c.date.split("-").to_array()
+  if parts.length() != 3 {
+    return (model.days, model.selected_day)
+  }
+  let y = @lib.parse_int_safe(parts[0].to_owned()).unwrap_or(0)
+  let m = @lib.parse_int_safe(parts[1].to_owned()).unwrap_or(0)
+  let d = @lib.parse_int_safe(parts[2].to_owned()).unwrap_or(0)
+  if y != model.year || m != model.month || d < 1 || d > 31 {
+    return (model.days, model.selected_day)
+  }
+  let days = set_checkin_time(
+    model.days,
+    d,
+    c.time,
+    c.kind == CheckinKind::ClockOut,
+  )
+  (days, d)
+}
+
+///|
+/// 把打卡时间写入某天的上班或下班时间。
+fn set_checkin_time(
+  days : Array[@lib.DayData],
+  day : Int,
+  value : String,
+  is_out : Bool,
+) -> Array[@lib.DayData] {
+  days.map(dd => {
+    if dd.day == day {
+      if is_out {
+        { day: dd.day, clock_in: dd.clock_in, clock_out: value }
+      } else {
+        { day: dd.day, clock_in: value, clock_out: dd.clock_out }
+      }
+    } else {
+      dd
+    }
+  })
+}
+
+///|
+fn delete_checkin(checkins : Array[Checkin], i : Int) -> Array[Checkin] {
+  let out : Array[Checkin] = []
+  for idx in 0..<checkins.length() {
+    if idx != i {
+      out.push(checkins[idx])
+    }
+  }
+  out
+}
+
+///|
+/// 打卡类型显示名。
+pub fn checkin_kind_label(kind : CheckinKind) -> String {
+  match kind {
+    CheckinKind::ClockIn => "上班"
+    CheckinKind::ClockOut => "下班"
   }
 }
 
@@ -216,5 +428,11 @@ pub fn Model::new() -> Model {
     show_salary: false,
     open_picker: None,
     toast: None,
+    show_checkin: false,
+    checkin_kind: CheckinKind::ClockIn,
+    checkin_note: "",
+    checkins: [],
+    selected_checkin: 0,
+    camera: Idle,
   }
 }

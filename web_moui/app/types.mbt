@@ -21,6 +21,12 @@ pub struct Model {
   show_salary : Bool
   open_picker : TimePicker?
   toast : String?
+  show_checkin : Bool
+  checkin_kind : CheckinKind
+  checkin_note : String
+  checkins : Array[Checkin]
+  selected_checkin : Int
+  camera : CameraState
 } derive(Eq)
 
 ///|
@@ -48,6 +54,27 @@ pub(all) enum Msg {
   PickTime(Int, Bool, String)
   ShowToast(String)
   DismissToast
+  OpenCheckin
+  CloseCheckin
+  SetCheckinKind(CheckinKind)
+  SetCheckinNote(String)
+  TakeCheckin
+  DeleteCheckin(Int)
+  SelectCheckin(Int)
+  /// 请求打开本机摄像头（wasm-gc 侧 host import，启动实时预览）。
+  RequestCamera
+  /// 关闭摄像头预览（释放 stream）。
+  StopCamera
+  /// 切换前后摄像头（仅在 Active 时有效）。
+  FlipCamera
+  /// 触发拍照：JS 侧抓取视频当前帧 → 加水印 → 回调 CameraCaptured(dataURL)。
+  CapturePhoto
+  /// 摄像头抓拍完成（含水印的 JPEG dataURL）。
+  CameraCaptured(String)
+  /// 摄像头失败 / 权限拒绝等错误信息。
+  CameraFailed(String)
+  /// 主动清除当前抓拍的预览图。
+  ClearPhoto
 }
 
 ///|
@@ -55,6 +82,34 @@ pub(all) enum Msg {
 pub(all) enum ShiftType {
   Day
   Night
+} derive(Eq, Debug)
+
+///|
+/// 打卡类型：上班 / 下班。
+pub(all) enum CheckinKind {
+  ClockIn
+  ClockOut
+} derive(Eq, Debug)
+
+///|
+/// 摄像头状态：相机权限与实时流的生命周期。
+pub(all) enum CameraState {
+  Idle
+  Requesting
+  Active
+  Denied
+  Unsupported
+  Error
+} derive(Eq, Debug)
+
+///|
+/// 打卡记录：类型 + 日期 + 时间 + 位置备注 + 拍照水印照片（dataURL）。
+pub(all) struct Checkin {
+  kind : CheckinKind
+  date : String
+  time : String
+  note : String
+  photo : String
 } derive(Eq, Debug)
 
 ///|

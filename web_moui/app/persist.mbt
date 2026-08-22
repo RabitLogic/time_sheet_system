@@ -56,6 +56,34 @@ extern "wasm" fn ts_save_month(
 ) -> Unit = "moui_timesheet" "save_month"
 
 ///|
+/// 摄像头 host imports：由 `web_moui/web_wasm/index.html` 的 `moui_camera`
+/// 模块提供。返回字符串 id（经 `ts_strings` 句柄表读回），整型参数为
+/// 摄像头朝向（0=后置 environment，1=前置 user）。
+#cfg(target="wasm-gc")
+extern "wasm" fn ts_camera_request_id(facing : Int) -> Int = "moui_camera" "request"
+
+///|
+#cfg(target="wasm-gc")
+extern "wasm" fn ts_camera_capture_id(handle : WebString) -> Int = "moui_camera" "capture"
+
+///|
+#cfg(target="wasm-gc")
+extern "wasm" fn ts_camera_status_id() -> Int = "moui_camera" "status"
+
+///|
+#cfg(target="wasm-gc")
+extern "wasm" fn ts_camera_stop() -> Unit = "moui_camera" "stop"
+
+///|
+#cfg(target="wasm-gc")
+extern "wasm" fn ts_camera_flip_id() -> Int = "moui_camera" "flip"
+
+///|
+/// 获取当前位置定位（GPS 经纬度，由 JS 侧 geolocation 解析）。
+#cfg(target="wasm-gc")
+extern "wasm" fn ts_camera_location_id() -> Int = "moui_camera" "get_location"
+
+///|
 /// 把 MoonBit String 逐字符写入 JS 句柄。
 #cfg(target="wasm-gc")
 fn to_web_string(s : String) -> WebString {
@@ -132,6 +160,79 @@ fn save_month_host(_year : Int, _month : Int, _json : String) -> Unit {
 }
 
 ///|
+#cfg(target="wasm-gc")
+fn camera_request_host(facing : Bool) -> String {
+  let mode = if facing { 1 } else { 0 }
+  from_web_id(ts_camera_request_id(mode))
+}
+
+///|
+#cfg(target="wasm-gc")
+fn camera_capture_host(watermark : String) -> String {
+  from_web_id(ts_camera_capture_id(to_web_string(watermark)))
+}
+
+///|
+#cfg(target="wasm-gc")
+fn camera_status_host() -> String {
+  from_web_id(ts_camera_status_id())
+}
+
+///|
+#cfg(target="wasm-gc")
+fn camera_stop_host() -> Unit {
+  ts_camera_stop()
+}
+
+///|
+#cfg(target="wasm-gc")
+fn camera_flip_host() -> String {
+  from_web_id(ts_camera_flip_id())
+}
+
+///|
+#cfg(target="wasm-gc")
+fn camera_location_host() -> String {
+  from_web_id(ts_camera_location_id())
+}
+
+///|
+#cfg(target="native")
+fn camera_request_host(_facing : Bool) -> String {
+  "unsupported"
+}
+
+///|
+#cfg(target="native")
+fn camera_capture_host(_watermark : String) -> String {
+  ""
+}
+
+///|
+#cfg(target="native")
+fn camera_status_host() -> String {
+  "unsupported"
+}
+
+///|
+#cfg(target="native")
+fn camera_stop_host() -> Unit {
+  ()
+}
+
+///|
+#cfg(target="native")
+fn camera_flip_host() -> String {
+  "unsupported"
+}
+
+///|
+#cfg(target="native")
+fn camera_location_host() -> String {
+  ""
+}
+
+///|
 /// 将月度模型序列化为 JSON 字符串（仅存有数据的日期）。
 pub fn model_to_json(model : Model) -> String {
   let days : Array[Json] = []
@@ -148,6 +249,29 @@ pub fn model_to_json(model : Model) -> String {
       )
     }
   }
+  let checkins : Array[Json] = []
+  for c in model.checkins {
+    checkins.push(
+      Json::object(
+        Map::from_array([
+          (
+            "kind",
+            Json::string(
+              if c.kind == CheckinKind::ClockIn {
+                "in"
+              } else {
+                "out"
+              },
+            ),
+          ),
+          ("date", Json::string(c.date)),
+          ("time", Json::string(c.time)),
+          ("note", Json::string(c.note)),
+          ("photo", Json::string(c.photo)),
+        ]),
+      ),
+    )
+  }
   Json::object(
     Map::from_array([
       ("name", Json::string(model.name)),
@@ -160,6 +284,7 @@ pub fn model_to_json(model : Model) -> String {
       ),
       ("rest", Json::number(model.rest)),
       ("days", Json::array(days)),
+      ("checkins", Json::array(checkins)),
     ]),
   ).stringify()
 }
@@ -180,6 +305,7 @@ pub fn load_month_data(model : Model) -> Model {
         deduction: jint(map, "deduction", model.deduction),
         rest: jdbl(map, "rest", model.rest),
         days: jdays(map.get("days"), model.days),
+        checkins: jcheckins(map.get("checkins")),
       }
     _ => model
   }
@@ -210,6 +336,35 @@ fn jdbl(map : Map[String, Json], key : String, fallback : Double) -> Double {
     Some(String(s)) => @lib.parse_rest_hours(s).unwrap_or(fallback)
     _ => fallback
   }
+}
+
+///|
+/// 解析 checkins 数组（缺省返回空）。
+fn jcheckins(json_checkins : Json?) -> Array[Checkin] {
+  let out : Array[Checkin] = []
+  match json_checkins {
+    Some(Array(arr)) =>
+      for item in arr {
+        match item {
+          Object(m) => {
+            let kind = match jstr(m, "kind", "in") {
+              "out" => CheckinKind::ClockOut
+              _ => CheckinKind::ClockIn
+            }
+            out.push({
+              kind,
+              date: jstr(m, "date", ""),
+              time: jstr(m, "time", ""),
+              note: jstr(m, "note", ""),
+              photo: jstr(m, "photo", ""),
+            })
+          }
+          _ => ()
+        }
+      }
+    _ => ()
+  }
+  out
 }
 
 ///|

@@ -149,6 +149,100 @@ test "month stats aggregate worked days, hours, price and shifts" {
 }
 
 ///|
+test "check-in syncs time to calendar day" {
+  let m = Model::new()
+  let cin : Checkin = {
+    kind: CheckinKind::ClockIn,
+    date: "2026-08-05",
+    time: "08:30",
+    note: "",
+    photo: "",
+  }
+  let (days, sel) = sync_checkin_day(m, cin)
+  assert_eq(sel, 5)
+  assert_eq(days[4].clock_in, "08:30")
+  let cout : Checkin = {
+    kind: CheckinKind::ClockOut,
+    date: "2026-08-05",
+    time: "18:30",
+    note: "3 号车间",
+    photo: "",
+  }
+  let (days2, _) = sync_checkin_day(m, cout)
+  assert_eq(days2[4].clock_out, "18:30")
+  // 非当前月份不写入
+  let other : Checkin = {
+    kind: CheckinKind::ClockIn,
+    date: "2026-09-05",
+    time: "08:30",
+    note: "",
+    photo: "",
+  }
+  let (days3, _) = sync_checkin_day(m, other)
+  assert_eq(days3[4].clock_in, "")
+}
+
+///|
+test "check-in open, kind, take and delete" {
+  assert_eq(checkin_kind_label(CheckinKind::ClockIn), "上班")
+  assert_eq(checkin_kind_label(CheckinKind::ClockOut), "下班")
+  let m = update(
+    update(Model::new(), OpenCheckin),
+    SetCheckinKind(CheckinKind::ClockOut),
+  )
+  assert_eq(m.show_checkin, true)
+  assert_true(m.checkin_kind == CheckinKind::ClockOut)
+  let m2 = update(m, TakeCheckin)
+  assert_eq(m2.checkins.length(), 1)
+  assert_true(m2.checkins[0].kind == CheckinKind::ClockOut)
+  assert_true(m2.toast is Some(_))
+  assert_eq(update(m2, DeleteCheckin(0)).checkins.length(), 0)
+  assert_eq(update(m2, CloseCheckin).show_checkin, false)
+}
+
+///|
+test "camera state parsing covers all states" {
+  assert_true(parse_camera_state("idle") == Idle)
+  assert_true(parse_camera_state("requesting") == Requesting)
+  assert_true(parse_camera_state("active") == Active)
+  assert_true(parse_camera_state("denied") == Denied)
+  assert_true(parse_camera_state("unsupported") == Unsupported)
+  assert_true(parse_camera_state("error") == Error)
+  assert_true(parse_camera_state("") == Idle)
+}
+
+///|
+test "camera status labels are descriptive" {
+  assert_eq(camera_status_label(Idle), "未启动")
+  assert_eq(camera_status_label(Active), "摄像头已开启")
+  assert_eq(
+    camera_status_label(Denied),
+    "权限被拒绝，请在浏览器设置中允许摄像头",
+  )
+}
+
+///|
+test "check-in dialog renders when open" {
+  let runtime = @runtime.new_program_with_dimensions(
+    program=@moui.Program::new_with_environment(
+      init=() => {
+        let m = update(Model::new(), OpenCheckin)
+        (m, @moui.Effect::none())
+      },
+      update=update_with_effect,
+      view=view_with_env,
+    ),
+    width=960.0,
+    height=720.0,
+  )
+  let cmds = runtime.draw_commands()
+  assert_true(has_text(cmds, "水印打卡"))
+  assert_true(has_text(cmds, "位置备注"))
+  assert_true(has_text(cmds, "上班"))
+  assert_true(has_text(cmds, "下班"))
+}
+
+///|
 test "time picker dialog renders when open" {
   let runtime = @runtime.new_program_with_dimensions(
     program=@moui.Program::new_with_environment(
