@@ -197,14 +197,49 @@ fn copy_prev_day(days : Array[@lib.DayData], day : Int) -> Array[@lib.DayData] {
 
 ///|
 /// 打卡：记录当前日期时间 + 类型 + 备注，并把时间同步到日历当天上/下班。
+/// 仅记时（TakeCheckin）只记录时间，不拍照；拍照打卡见 capture_photo_step。
 fn take_checkin(model : Model) -> Model {
-  let date = get_today_host()
-  let time = get_now_host()
-  let photo = camera_take_snapshot(model.camera)
+  record_checkin(
+    model,
+    "",
+    "\{checkin_kind_label(model.checkin_kind)}打卡成功，已记录时间",
+  )
+}
+
+///|
+/// 拍照打卡：抓拍当前画面（加水印）并记录打卡。
+/// 摄像头已开启且抓拍成功 → 记录带水印照片的打卡；
+/// 否则提示先开启摄像头，避免"重复打卡"。
+fn capture_photo_step(model : Model) -> Model {
+  match model.camera {
+    Active => {
+      let dataURL = camera_capture_host(watermark_text(model))
+      if dataURL != "" {
+        record_checkin(
+          model,
+          dataURL,
+          "\{checkin_kind_label(model.checkin_kind)}打卡成功，已生成水印照片",
+        )
+      } else {
+        { ..model, toast: Some("拍照失败，请重试") }
+      }
+    }
+    _ =>
+      {
+        ..model,
+        camera: parse_camera_state(camera_status_host()),
+        toast: Some("请先开启摄像头，或点击「仅记时」"),
+      }
+  }
+}
+
+///|
+/// 通用打卡记录：写入打卡（photo 可为空）、同步日历上/下班、清空备注。
+fn record_checkin(model : Model, photo : String, toast : String) -> Model {
   let c = {
     kind: model.checkin_kind,
-    date,
-    time,
+    date: get_today_host(),
+    time: get_now_host(),
     note: model.checkin_note,
     photo,
   }
@@ -220,43 +255,8 @@ fn take_checkin(model : Model) -> Model {
     selected_day,
     selected_checkin: 0,
     checkin_note: "",
-    toast: Some(
-      "\{checkin_kind_label(c.kind)}打卡成功，已同步上下班时间",
-    ),
+    toast: Some(toast),
   }
-}
-
-///|
-/// 拍照步骤：调用 camera_capture_host 抓拍当前画面；摄像头未就绪时显示提示。
-fn capture_photo_step(model : Model) -> Model {
-  let dataURL = camera_capture_host(watermark_text(model))
-  if dataURL != "" {
-    {
-      ..model,
-      camera: Active,
-      toast: Some("拍照成功，已生成水印照片"),
-    }
-  } else {
-    {
-      ..model,
-      camera: parse_camera_state(camera_status_host()),
-      toast: Some("摄像头未就绪，请稍候再试"),
-    }
-  }
-}
-
-///|
-/// 摄像头就绪时取一帧快照写入最新的打卡记录；否则返回空串（保持原打卡流程）。
-fn camera_take_snapshot(state : CameraState) -> String {
-  match state {
-    Active => camera_capture_host(watermark_for_state(state))
-    _ => ""
-  }
-}
-
-///|
-fn watermark_for_state(_state : CameraState) -> String {
-  ""
 }
 
 ///|

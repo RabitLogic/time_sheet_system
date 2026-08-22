@@ -223,15 +223,17 @@
       // flip() -> 切换前后摄像头，返回新的状态字符串
       // get_location() -> 当前位置定位字符串（GPS 经纬度，空串表示未获取到）
       // 所有 "String" 返回都走 tsStrings Map（同 moui_timesheet 协议）。
-      const camStrings = new Map();
-      let camNextId = 1000; // 与 moui_timesheet 的 id 空间分离避免冲突
+      // 摄像头字符串与 moui_timesheet 共用 tsStrings 协议：wasm 端 from_web_id
+      // 经 moui_timesheet.begin_read_string 读取 tsStrings，因此摄像头字符串
+      // 必须写入 tsStrings。id 从 1000 起与时间表字符串分离，避免冲突。
+      let camNextId = 1000;
       const camPut = (value) => {
         const id = camNextId++;
-        camStrings.set(id, { value: `${value ?? ""}`, offset: 0 });
+        tsStrings.set(id, { value: `${value ?? ""}`, offset: 0 });
         return id;
       };
       const camRead = (handle) => {
-        const entry = camStrings.get(handle);
+        const entry = tsStrings.get(handle);
         if (!entry) return null;
         return entry.value;
       };
@@ -410,8 +412,8 @@
         },
         capture(watermarkHandle) {
           const watermark = camRead(watermarkHandle);
-          // 先把 handle 从 camStrings 里清掉（仿 finish_read_string）
-          camStrings.delete(watermarkHandle);
+          // 先把 handle 从字符串表里清掉（仿 finish_read_string）
+          tsStrings.delete(watermarkHandle);
           if (camState !== "active") {
             return camPut("");
           }

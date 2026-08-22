@@ -923,7 +923,6 @@ fn checkin_popup(model : Model, w : Double) -> @moui.View[Msg] {
           background=c_kind_bar(),
         ),
         camera_preview(model, inner_w, preview_h),
-        camera_controls(model, inner_w),
         field(
           "位置备注",
           model.checkin_note,
@@ -954,9 +953,10 @@ fn checkin_popup(model : Model, w : Double) -> @moui.View[Msg] {
               row(
                 [
                   icon(@style.IconName::Clipboard, size=16.0, color=c_muted()),
-                  text("仅打卡", width=text_width("仅打卡", 14.0)).foreground(
-                    c_muted(),
-                  ),
+                  text(
+                    "🕐 仅记时",
+                    width=text_width("🕐 仅记时", 14.0),
+                  ).foreground(c_muted()),
                 ],
                 spacing=6,
                 align=@style.CrossAlign::Center,
@@ -981,8 +981,9 @@ fn checkin_popup(model : Model, w : Double) -> @moui.View[Msg] {
 }
 
 ///|
-/// 摄像头预览：Active 时通过 ID 让 <video id="tss-cam-video"> 接管展示；
-/// 其他状态显示提示文案。预览框高度自适应窗口宽度，移动端 ≈ 1.7:1。
+/// 摄像头预览：Active 时由 <video id="tss-cam-video"> 接管展示；
+/// 未开启/被拒时在框内显示"开启摄像头"引导（无需单独按钮行）。
+/// 框下方状态行显示状态点 + 文案，Active 时右侧提供"翻转"小按钮。
 fn camera_preview(model : Model, w : Double, h : Double) -> @moui.View[Msg] {
   let status = camera_status_label(model.camera)
   let status_color = match model.camera {
@@ -996,25 +997,81 @@ fn camera_preview(model : Model, w : Double, h : Double) -> @moui.View[Msg] {
     Denied | Error => @presence_dot.PresenceStatus::Offline
     _ => @presence_dot.PresenceStatus::Away
   }
-  let bg_color = match model.camera {
-    Active => @core.Color::rgba(r=0.07, g=0.09, b=0.16)
-    _ => @core.Color::rgba(r=0.93, g=0.94, b=0.96)
+  // 摄像头"请求中/已开启"都显示占位画布（供视频覆盖），未开启/被拒才显示 CTA。
+  let camera_on = match model.camera {
+    Active | Requesting => true
+    _ => false
   }
-  // 占位画布：摄像头激活后由 index.html 中的 <video id="tss-cam-video">
-  // 浮层覆盖；此处保留语义标签以便 a11y 与自动化测试识别。
-  let preview_canvas = @views.canvas(
-    measure=ctx => ctx.constrain(@core.Size::new(width=w, height=h)),
-    draw=(ctx, frame) => {
-      let rect : @core.RoundedRect = { rect: frame, radius: 12.0 }
-      @views.fill_rounded_rect(ctx, rect, @core.Brush::solid(bg_color))
-    },
-    semantics_label="camera-preview",
-  )
+  let box_content = if camera_on {
+    // 占位画布：摄像头激活后由 index.html 中的 <video id="tss-cam-video">
+    // 浮层覆盖；此处保留语义标签以便 a11y 与自动化测试识别。
+    @views.canvas(
+      measure=ctx => ctx.constrain(@core.Size::new(width=w, height=h)),
+      draw=(ctx, frame) => {
+        let rect : @core.RoundedRect = { rect: frame, radius: 12.0 }
+        @views.fill_rounded_rect(
+          ctx,
+          rect,
+          @core.Brush::solid(@core.Color::rgba(r=0.07, g=0.09, b=0.16)),
+        )
+      },
+      semantics_label="camera-preview",
+    )
+  } else {
+    column(
+      [
+        text("📷", width=40.0, height=40.0, align=@core.TextAlign::TextCenter)
+        .caption()
+        .foreground(c_muted()),
+        text(status, width=text_width(status, 13.0))
+        .caption()
+        .foreground(status_color),
+        primary_btn(
+          row(
+            [
+              icon(
+                @style.IconName::Check,
+                size=16.0,
+                color=@core.Color::rgba(r=1.0, g=1.0, b=1.0),
+              ),
+              text("开启摄像头", width=text_width("开启摄像头", 14.0)).foreground(
+                @core.Color::rgba(r=1.0, g=1.0, b=1.0),
+              ),
+            ],
+            spacing=6,
+            align=@style.CrossAlign::Center,
+          ),
+          RequestCamera,
+        ),
+      ],
+      spacing=12,
+      align=@style.CrossAlign::Center,
+      justify=@style.MainAlign::Center,
+    )
+  }
+  let flip_btn = if camera_on {
+    ghost_btn(
+      row(
+        [
+          icon(@style.IconName::ArrowRight, size=14.0, color=c_muted()),
+          text("翻转", width=text_width("翻转", 12.0))
+          .caption()
+          .foreground(c_muted()),
+        ],
+        spacing=4,
+        align=@style.CrossAlign::Center,
+      ),
+      FlipCamera,
+      pad=4,
+    )
+  } else {
+    empty()
+  }
   container(
     column(
       [
         container(
-          preview_canvas,
+          box_content,
           width=w,
           height=h,
           corner_radius=12.0,
@@ -1022,12 +1079,19 @@ fn camera_preview(model : Model, w : Double, h : Double) -> @moui.View[Msg] {
         ),
         row(
           [
-            presence_dot(dot_status, size=8.0),
-            text(status, width=text_width(status, 13.0))
-            .caption()
-            .foreground(status_color),
+            row(
+              [
+                presence_dot(dot_status, size=8.0),
+                text(status, width=text_width(status, 13.0))
+                .caption()
+                .foreground(status_color),
+              ],
+              spacing=6,
+              align=@style.CrossAlign::Center,
+            ),
+            flip_btn,
           ],
-          spacing=6,
+          justify=@style.MainAlign::Between,
           align=@style.CrossAlign::Center,
         ),
       ],
@@ -1036,56 +1100,6 @@ fn camera_preview(model : Model, w : Double, h : Double) -> @moui.View[Msg] {
     ),
     width=w,
   )
-}
-
-///|
-/// 摄像头控制按钮：打开/关闭、翻转、错误提示。
-fn camera_controls(model : Model, _w : Double) -> @moui.View[Msg] {
-  let open_btn = primary_btn(
-    row(
-      [
-        icon(
-          @style.IconName::Check,
-          size=16.0,
-          color=@core.Color::rgba(r=1.0, g=1.0, b=1.0),
-        ),
-        text("打开摄像头", width=text_width("打开摄像头", 14.0)).foreground(
-          @core.Color::rgba(r=1.0, g=1.0, b=1.0),
-        ),
-      ],
-      spacing=6,
-      align=@style.CrossAlign::Center,
-    ),
-    RequestCamera,
-  )
-  let close_btn = ghost_btn(
-    row(
-      [
-        icon(@style.IconName::Close, size=16.0, color=c_muted()),
-        text("关闭", width=text_width("关闭", 14.0)).foreground(c_muted()),
-      ],
-      spacing=6,
-      align=@style.CrossAlign::Center,
-    ),
-    StopCamera,
-  )
-  let flip_btn = ghost_btn(
-    row(
-      [
-        icon(@style.IconName::ArrowRight, size=16.0, color=c_muted()),
-        text("翻转", width=text_width("翻转", 14.0)).foreground(c_muted()),
-      ],
-      spacing=6,
-      align=@style.CrossAlign::Center,
-    ),
-    FlipCamera,
-  )
-  let active = match model.camera {
-    Active => true
-    _ => false
-  }
-  let first = if active { close_btn } else { open_btn }
-  row([first, flip_btn], spacing=8, align=@style.CrossAlign::Start)
 }
 
 ///|
@@ -1154,9 +1168,10 @@ fn checkin_kind_badge(kind : CheckinKind) -> @moui.View[Msg] {
 fn checkin_list(model : Model) -> @moui.View[Msg] {
   if model.checkins.length() == 0 {
     text(
-      "还没有打卡记录，点击上方按钮记录当前时间。",
+      "还没有打卡记录。点击「拍照打卡」拍照并记录，或「仅记时」只记时间。",
       width=text_width(
-        "还没有打卡记录，点击上方按钮记录当前时间。", 13.0,
+        "还没有打卡记录。点击「拍照打卡」拍照并记录，或「仅记时」只记时间。",
+        13.0,
       ),
     )
     .caption()
