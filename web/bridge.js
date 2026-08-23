@@ -91,173 +91,8 @@ const tssFormatDate = (d) =>
 const tssFormatTime = (d) =>
   tssPad2(d.getHours()) + ':' + tssPad2(d.getMinutes()) + ':' + tssPad2(d.getSeconds())
 
-// 获取定位（限时，失败返回空坐标）。单次请求、充分防御，避免在个别 WebView 上崩溃。
-function tssGetLocation(timeout = 8000) {
-  return new Promise((resolve) => {
-    const fail = () => resolve({ lat: '', lng: '', ok: false })
-    if (!navigator.geolocation) {
-      fail()
-      return
-    }
-    let done = false
-    const finish = (r) => {
-      if (!done) {
-        done = true
-        resolve(r)
-      }
-    }
-    try {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          let lat = ''
-          let lng = ''
-          try {
-            if (pos && pos.coords) {
-              lat = String(pos.coords.latitude)
-              lng = String(pos.coords.longitude)
-            }
-          } catch (e) {
-            /* 坐标读取失败视为无定位 */
-          }
-          finish({
-            lat: lat ? Number(lat).toFixed(6) : '',
-            lng: lng ? Number(lng).toFixed(6) : '',
-            ok: !!(lat && lng),
-          })
-        },
-        () => fail(),
-        { enableHighAccuracy: true, timeout, maximumAge: 60000 },
-      )
-    } catch (e) {
-      fail()
-    }
-    // 兜底：超时强制返回
-    setTimeout(() => finish({ lat: '', lng: '', ok: false }), timeout + 500)
-  })
-}
-
-// 从 Nominatim 响应中提炼简短的地址名称（用于水印，避免超长完整地址）。
-// 优先 POI/道路/区/市，回退 display_name。
-function tssShortAddress(data) {
-  const a = (data && data.address) || {}
-  const g = (k) => a[k] || ''
-  const parts = []
-  const poi = g('poi') || g('amenity') || g('shop') || g('tourism') || g('building')
-  if (poi) parts.push(poi)
-  const road = g('road') ? g('road') + (g('house_number') ? g('house_number') : '') : ''
-  if (road) parts.push(road)
-  if (g('suburb')) parts.push(g('suburb'))
-  if (g('city_district')) parts.push(g('city_district'))
-  if (g('city') || g('town') || g('county')) {
-    parts.push(g('city') || g('town') || g('county'))
-  }
-  if (parts.length) return parts.join('，')
-  return data && data.display_name ? data.display_name : ''
-}
-
-// 反地理编码（尽力而为，失败返回空字符串）。使用 OpenStreetMap Nominatim，无需 Key。
-// 附带合规 User-Agent（Nominatim 策略要求），zoom 越大越精确（街道级）。
-async function tssReverseGeocode(lat, lng, zoom = 18) {
-  if (!lat || !lng) return ''
-  try {
-    const ctl = new AbortController()
-    const timer = setTimeout(() => ctl.abort(), 6000)
-    const url =
-      'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' +
-      lat +
-      '&lon=' +
-      lng +
-      '&accept-language=zh-CN&zoom=' +
-      zoom +
-      '&addressdetails=1'
-    const res = await fetch(url, {
-      signal: ctl.signal,
-      headers: { 'Accept': 'application/json' },
-    })
-    clearTimeout(timer)
-    if (!res.ok) return ''
-    const data = await res.json()
-    return tssShortAddress(data)
-  } catch (e) {
-    return ''
-  }
-}
-
-// 获取当前定位附近的命名地点（厂区/办公楼/商铺等），供用户自主选择。
-// 使用 OpenStreetMap Overpass API（多镜像回退），查询 around 范围内的带 name 节点/路径。
-async function tssNearbyPlaces(lat, lng, radius = 1200) {
-  if (!lat || !lng) return []
-  const q =
-    '[out:json][timeout:5];(' +
-    'node["name"](around:' + radius + ',' + lat + ',' + lng + ');' +
-    'way["name"](around:' + radius + ',' + lat + ',' + lng + ');' +
-    ');out center 60;'
-  const mirrors = [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass.private.coffee/api/interpreter',
-  ]
-  for (const base of mirrors) {
-    try {
-      const ctl = new AbortController()
-      const timer = setTimeout(() => ctl.abort(), 5000)
-      const res = await fetch(base, {
-        method: 'POST',
-        body: 'data=' + encodeURIComponent(q),
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        signal: ctl.signal,
-      })
-      clearTimeout(timer)
-      if (!res.ok) continue
-      const data = await res.json()
-      const names = []
-      for (const el of data.elements || []) {
-        const n = el.tags && el.tags.name
-        if (n && !names.includes(n)) names.push(n)
-      }
-      return names.slice(0, 8)
-    } catch (e) {
-      /* 尝试下一个镜像 */
-    }
-  }
-  return []
-}
-
-// 基础位置候选：街道级地址 + 市/区级地址 + 位置备注 + GPS 坐标兜底，快速返回用于立即渲染。
-// 返回 { lat, lng, names }，names 至少含一个可选项。
-async function tssGetLocBase(note) {
-  const loc = await tssGetLocation()
-  const names = []
-  if (loc.ok && loc.lat && loc.lng) {
-    const [street, area] = await Promise.all([
-      tssReverseGeocode(loc.lat, loc.lng, 18),
-      tssReverseGeocode(loc.lat, loc.lng, 12),
-    ])
-    if (street) names.push(street)
-    if (area && area !== street) names.push(area)
-    // 反地理编码失败（如 OSM 在部分地区不可达）时，用坐标兜底，避免只剩「位置未知」
-    if (names.length === 0) {
-      const la = Number(loc.lat).toFixed(4)
-      const lo = Number(loc.lng).toFixed(4)
-      names.push('北纬' + la + '° 东经' + lo + '°（GPS）')
-    }
-  }
-  if (note && !names.includes(note)) names.push(note)
-  if (names.length === 0) names.push('位置未知')
-  return { lat: loc.lat || '', lng: loc.lng || '', names }
-}
-
-// 综合位置候选：基础候选 + 当前定位附近的地点（供无显式位置的兜底路径使用）。
-async function tssGetLocCandidates(note) {
-  const base = await tssGetLocBase(note)
-  if (base.lat && base.lng) {
-    const nearby = await tssNearbyPlaces(base.lat, base.lng)
-    for (const n of nearby) {
-      if (!base.names.includes(n)) base.names.push(n)
-    }
-  }
-  return base
-}
+// ===== 打卡定位功能已移除 =====
+// 不再自动获取定位/反地理编码/附近地点；水印位置改用手动「位置备注」。
 
 // 解码图片（优先 createImageBitmap 以自动矫正 EXIF 方向）
 async function tssDecodeImage(file) {
@@ -298,8 +133,8 @@ function tssDrawWatermark(img, opts) {
   const pad = Math.max(14, Math.round(w * 0.02))
   const fontPx = Math.max(18, Math.round(w / 34))
   const lineH = Math.round(fontPx * 1.5)
-  // 水印只留『时间』『位置名称』，不再叠加公司/主体名。
-  const lines = [opts.time, opts.loc]
+  // 水印只留『时间』『位置（手动备注，可空）』，不再叠加公司/主体名。
+  const lines = [opts.time, opts.loc].filter(Boolean)
   const barH = lines.length * lineH + pad * 2
 
   // 底部渐变遮罩
@@ -340,16 +175,10 @@ function tssDrawWatermark(img, opts) {
 // ===== 打卡照片统一处理：按已选位置名称 → 水印 → 回调 JSON =====
 // opts.loc 为对外显示的位置名称（由用户选择）；未提供时回退到位置备注/未知。
 async function tssBuildCheckinPayload(img, opts) {
-  let lat = opts.lat || ''
-  let lng = opts.lng || ''
-  let locText = opts.loc || ''
-  // 未显式指定位置时，内部取第一个候选（兜底，如文件选择路径）
-  if (!locText) {
-    const c = await tssGetLocCandidates(opts.note || '')
-    lat = c.lat || ''
-    lng = c.lng || ''
-    locText = c.names[0] || '位置未知'
-  }
+  // 位置 = 手动位置备注（已移除自动定位）
+  const lat = ''
+  const lng = ''
+  const locText = opts.loc || opts.note || ''
   const now = new Date()
   const date = tssFormatDate(now)
   const time = date + ' ' + tssFormatTime(now)
@@ -433,7 +262,6 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     '<button class="tss-cam-close" type="button">✕</button>' +
     '</div>' +
     '<video class="tss-cam-video" autoplay playsinline muted></video>' +
-    '<div class="tss-cam-loc"></div>' +
     '<div class="tss-cam-bottom">' +
     '<button class="tss-cam-flip" type="button">🔄<span>翻转</span></button>' +
     '<button class="tss-cam-shutter" type="button" aria-label="拍照"></button>' +
@@ -455,97 +283,7 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
   }
 
   const video = card.querySelector('.tss-cam-video')
-  const locBar = card.querySelector('.tss-cam-loc')
   let settled = false
-  // 位置选择：当前定位 + 附近地点合并为同一列表，供单选
-  let selLoc = ''
-  let curLat = ''
-  let curLng = ''
-  let locCands = []
-  const esc = (s) =>
-    String(s).replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    })[c])
-  const renderLocBar = () => {
-    if (!locBar) return
-    const rows = []
-    for (let i = 0; i < locCands.length; i++) {
-      const n = locCands[i]
-      const isSel = selLoc === n
-      rows.push(
-        '<button type="button" class="tss-loc-item' +
-          (isSel ? ' sel' : '') +
-          '" data-i="' +
-          i +
-          '">' +
-          '<span class="tss-loc-item-radio">' +
-          (isSel ? '●' : '○') +
-          '</span>' +
-          '<span class="tss-loc-item-label">' +
-          (n === note ? '📝 ' : '📍 ') +
-          esc(n) +
-          '</span>' +
-          '</button>',
-      )
-    }
-    locBar.innerHTML =
-      '<div class="tss-loc-head">📍 选择位置' +
-      '<button type="button" class="tss-loc-reload" title="重新定位" aria-label="重新定位">↻</button>' +
-      '</div>' +
-      '<div class="tss-loc-list">' +
-      rows.join('') +
-      '</div>'
-    locBar.querySelectorAll('.tss-loc-item').forEach((b) => {
-      b.addEventListener('click', () => {
-        selLoc = locCands[Number(b.dataset.i)] || selLoc
-        renderLocBar()
-      })
-    })
-    const reload = locBar.querySelector('.tss-loc-reload')
-    if (reload) reload.addEventListener('click', loadLoc)
-  }
-  const loadLoc = () => {
-    locCands = []
-    if (locBar) {
-      locBar.innerHTML =
-        '<div class="tss-loc-head">📍 选择位置</div>' +
-        '<div class="tss-loc-list">' +
-        '<div class="tss-loc-loading">⏳ 定位中…</div>' +
-        '</div>'
-    }
-    // 1) 先取基础候选（街道/区域/备注/GPS），立即响应、不阻塞相机
-    tssGetLocBase(note)
-      .then(({ lat, lng, names }) => {
-        locCands = names && names.length ? names : ['位置未知']
-        selLoc = locCands[0]
-        curLat = lat
-        curLng = lng
-        renderLocBar()
-        // 2) 再异步补充「附近的地点」列表，供用户自主选择
-        if (lat && lng) {
-          tssNearbyPlaces(lat, lng)
-            .then((nearby) => {
-              if (!nearby.length) return
-              for (const n of nearby) {
-                if (!locCands.includes(n)) locCands.push(n)
-              }
-              renderLocBar()
-            })
-            .catch(() => {})
-        }
-      })
-      .catch(() => {
-        // 定位失败也保证有可选候选，绝不抛错崩溃
-        locCands = ['位置未知']
-        selLoc = '位置未知'
-        renderLocBar()
-      })
-  }
-  loadLoc()
 
   const cleanup = () => {
     tssCamStop()
@@ -569,9 +307,7 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
         const payload = await tssBuildCheckinPayload(canvas, {
           note,
           badge: '打卡',
-          loc: selLoc || note || '位置未知',
-          lat: curLat,
-          lng: curLng,
+          loc: note || '',
         })
         finish(onDone, payload)
       } catch (e) {
@@ -589,24 +325,14 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     video.play().catch(() => {})
   }
   card.querySelector('.tss-cam-flip').addEventListener('click', async () => {
-    const next = tssCamFacing === 'environment' ? 'user' : 'environment'
-    // 优先用 applyConstraints 平滑切换（不重启流，避免闪黑/卡顿）
-    const track = tssCamStream && tssCamStream.getVideoTracks()[0]
-    if (track && typeof track.applyConstraints === 'function') {
-      try {
-        await track.applyConstraints({ facingMode: next })
-        tssCamFacing = next
-        return
-      } catch (e) {
-        /* 回退：重启流 */
-      }
-    }
-    tssCamFacing = next
+    // 切换前后摄：applyConstraints 在多数设备上不会真正切镜头，
+    // 改为重启流（可靠切换）。
+    tssCamFacing = tssCamFacing === 'environment' ? 'user' : 'environment'
     try {
       const stream = await tssCamStart(tssCamFacing)
       bindVideo(stream)
     } catch (e) {
-      // 切失败就留在当前画面
+      // 切换失败：留在当前画面
     }
   })
   card.querySelector('.tss-cam-gallery').addEventListener('click', () => {

@@ -83,7 +83,7 @@ fn checkin_note_field(emit : Emit[Msg], model : Model) -> Html {
     input(
       class="checkin-note-input",
       value=model.checkin_note,
-      placeholder="定位失败时作为水印位置，如：3 号车间",
+      placeholder="作为水印位置，如：3 号车间",
       on_input=emit.map(s => SetCheckinNote(s)),
     ),
   ]
@@ -158,12 +158,12 @@ fn checkin_item(emit : Emit[Msg], model : Model, i : Int) -> Html {
 }
 
 ///|
-/// 打卡位置显示文字：显示位置名称；无名称时显示"位置未知"（不展示经纬度）。
+/// 打卡位置显示文字：已移除自动定位，仅显示手动位置备注；无备注返回空串（隐藏）。
 fn checkin_loc_text(c : Checkin) -> String {
   if c.addr != "" {
     c.addr
   } else {
-    "位置未知"
+    ""
   }
 }
 
