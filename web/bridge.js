@@ -462,12 +462,11 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
   const video = card.querySelector('.tss-cam-video')
   const locBar = card.querySelector('.tss-cam-loc')
   let settled = false
-  // 位置选择：当前定位 + 附近地点（列表式选择）
+  // 位置选择：当前定位 + 附近地点合并为同一列表，供单选
   let selLoc = ''
   let curLat = ''
   let curLng = ''
   let locCands = []
-  let locBaseCount = 0 // 基础候选个数（街道/区域/备注），其后为「附近地点」
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({
       '&': '&amp;',
@@ -481,10 +480,6 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     const rows = []
     for (let i = 0; i < locCands.length; i++) {
       const n = locCands[i]
-      // 基础候选结束、附近地点开始处加分隔标题
-      if (i === locBaseCount && locBaseCount > 0 && i < locCands.length) {
-        rows.push('<div class="tss-loc-divider">📍 附近地点</div>')
-      }
       const isSel = selLoc === n
       rows.push(
         '<button type="button" class="tss-loc-item' +
@@ -520,7 +515,6 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
   }
   const loadLoc = () => {
     locCands = []
-    locBaseCount = 0
     if (locBar) {
       locBar.innerHTML =
         '<div class="tss-loc-head">📍 选择位置</div>' +
@@ -531,7 +525,6 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     // 1) 先取基础候选（街道/区域/备注/GPS），立即响应、不阻塞相机
     tssGetLocBase(note).then(({ lat, lng, names }) => {
       locCands = names && names.length ? names : ['位置未知']
-      locBaseCount = locCands.length
       selLoc = locCands[0]
       curLat = lat
       curLng = lng
