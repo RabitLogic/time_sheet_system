@@ -55,7 +55,8 @@ pub fn view(model : Model, width : Double, height : Double) -> @moui.View[Msg] {
       ),
       width=content_w,
       height=content_h,
-      shows_indicator=true,
+      // 隐藏滚动条指示器：移动端/桌面端只需上下滚动，不显示常驻滚动条
+      shows_indicator=false,
     ),
     padding=outer_pad,
     background=c_bg(),
@@ -214,11 +215,13 @@ fn arrow_btn(name : @style.IconName, msg : Msg) -> @moui.View[Msg] {
 /// 移动端（< 520）进一步收紧间距与字号。
 fn info_section(model : Model, content_w : Double) -> @moui.View[Msg] {
   let is_mobile = content_w < 520.0
-  let cols = if content_w >= 780.0 {
+  // 列数按窗口宽度自适应，确保每个输入框足够宽，避免长内容（如「主体」公司名）溢出。
+  // 阈值按「字段内容 ≥ 18px 宽」估算：4 列 ≥1000，3 列 ≥716，2 列 ≥472，否则 1 列。
+  let cols = if content_w >= 1000.0 {
     4
-  } else if content_w >= 520.0 {
+  } else if content_w >= 716.0 {
     3
-  } else if content_w >= 340.0 {
+  } else if content_w >= 472.0 {
     2
   } else {
     1
@@ -547,21 +550,16 @@ fn day_detail_card(model : Model, content_w : Double) -> @moui.View[Msg] {
     row([copy_btn, clear_btn], spacing=12, align=@style.CrossAlign::Center)
   }
   // 工时与价格同一行：移动端左右两端铺满；桌面端靠左间距适中（对齐 Electron .day-stats）。
+  // 文本宽度用固定代表串计算，避免隐私遮罩「•••• ↔ 数值」切换时布局变化导致闪烁。
   let hours_text = text(
       "工时：\{masked_fmt(model.show_salary, hours)} 小时",
-      width=text_width(
-        "工时：\{masked_fmt(model.show_salary, hours)} 小时",
-        15.0,
-      ),
+      width=text_width("工时：888.8 小时", 15.0),
     )
     .font(f_stat())
     .foreground(c_primary_dark())
   let price_text = text(
       "价格：\{masked_fmt(model.show_salary, price)} 元",
-      width=text_width(
-        "价格：\{masked_fmt(model.show_salary, price)} 元",
-        15.0,
-      ),
+      width=text_width("价格：8888.8 元", 15.0),
     )
     .font(f_stat())
     .foreground(c_primary_dark())
@@ -1167,7 +1165,8 @@ fn price_inline(
   highlight : Bool,
 ) -> @moui.View[Msg] {
   let text_str = "\{label_text}：\{value}"
-  text(text_str, width=text_width(text_str, 16.0))
+  // 固定代表宽度，避免隐私遮罩切换时布局变化造成闪烁
+  text(text_str, width=text_width("\{label_text}：8888.8 元", 16.0))
   .font(f_stat())
   .foreground(if highlight { c_day() } else { c_text() })
 }
