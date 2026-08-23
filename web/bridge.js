@@ -342,8 +342,14 @@ async function tssCamStart(facingMode) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('getUserMedia unavailable')
   }
+  // 移动端/窄屏降低采集分辨率，减少打开摄像头、切换前后摄时的卡顿
+  const mobile =
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+    (window.innerWidth <= 480)
+  const w = mobile ? 960 : 1280
+  const h = mobile ? 540 : 720
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+    video: { facingMode, width: { ideal: w }, height: { ideal: h } },
     audio: false,
   })
   tssCamStream = stream
@@ -353,13 +359,11 @@ async function tssCamStart(facingMode) {
 // 实时相机：优先内嵌到打卡弹窗的 .checkin-cam-slot 容器（不再单独整页），
 // 无容器时回退为全屏覆盖层。顶部标题/关闭，中部取景，底部 翻转/快门/相册。
 function tssShowCamera(subject, note, kind, onDone, onCancel) {
-  // 相机作为居中卡片渲染在 document.body（不进入 Rabbit 重构的节点树），
-  // 避免与虚拟 DOM 协调冲突；顶部标题/关闭，中部取景，底部 翻转/快门/相册。
-  const root = document.createElement('div')
-  root.className = 'tss-cam-root'
-  document.body.appendChild(root)
-  root.innerHTML =
-    '<div class="tss-cam-embed">' +
+  // 相机内容作为独立卡片渲染（不进入 Rabbit 重构的节点树），避免虚拟 DOM 协调冲突。
+  // 优先挂进弹窗内的 .checkin-cam-slot；无插槽时回退为全屏居中卡片。
+  const card = document.createElement('div')
+  card.className = 'tss-cam-embed'
+  card.innerHTML =
     '<div class="tss-cam-top">' +
     '<span class="tss-cam-title">📷 打卡</span>' +
     '<button class="tss-cam-close" type="button">✕</button>' +
@@ -370,16 +374,30 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     '<button class="tss-cam-flip" type="button">🔄<span>翻转</span></button>' +
     '<button class="tss-cam-shutter" type="button" aria-label="拍照"></button>' +
     '<button class="tss-cam-gallery" type="button">🖼<span>相册</span></button>' +
-    '</div>' +
     '</div>'
 
-  const video = root.querySelector('.tss-cam-video')
-  const locBar = root.querySelector('.tss-cam-loc')
+  const slot = document.querySelector('.checkin-cam-slot')
+  let mountEl = card
+  if (slot) {
+    // 内嵌到打卡弹窗（拍照时相机就显示在弹窗内，不再另开整页）
+    slot.appendChild(card)
+  } else {
+    // 回退：全屏居中卡片
+    const wrap = document.createElement('div')
+    wrap.className = 'tss-cam-root'
+    wrap.appendChild(card)
+    document.body.appendChild(wrap)
+    mountEl = wrap
+  }
+
+  const video = card.querySelector('.tss-cam-video')
+  const locBar = card.querySelector('.tss-cam-loc')
   let settled = false
   // 位置选择：候选名称列表 + 当前选中
   let selLoc = ''
   let curLat = ''
   let curLng = ''
+  let locCands = []
   const renderLocBar = () => {
     if (!locBar) return
     const chips = locCands
@@ -405,7 +423,6 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
       })
     })
   }
-  let locCands = []
   // 1) 先渲染基础候选（街道地址/区域/备注），立即响应、不阻塞相机
   tssGetLocBase(note).then(({ lat, lng, names }) => {
     locCands = names && names.length ? names : ['位置未知']
@@ -427,7 +444,7 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
 
   const cleanup = () => {
     tssCamStop()
-    if (root.parentNode) root.parentNode.removeChild(root)
+    if (mountEl && mountEl.parentNode) mountEl.parentNode.removeChild(mountEl)
   }
   const finish = (fn, arg) => {
     if (!settled) {
@@ -458,9 +475,9 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
     })()
   }
 
-  root.querySelector('.tss-cam-close').addEventListener('click', () => finish(onCancel))
-  root.querySelector('.tss-cam-shutter').addEventListener('click', shoot)
-  root.querySelector('.tss-cam-flip').addEventListener('click', async () => {
+  card.querySelector('.tss-cam-close').addEventListener('click', () => finish(onCancel))
+  card.querySelector('.tss-cam-shutter').addEventListener('click', shoot)
+  card.querySelector('.tss-cam-flip').addEventListener('click', async () => {
     tssCamFacing = tssCamFacing === 'environment' ? 'user' : 'environment'
     try {
       const stream = await tssCamStart(tssCamFacing)
@@ -470,7 +487,7 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
       // 切失败就留在当前画面
     }
   })
-  root.querySelector('.tss-cam-gallery').addEventListener('click', () => {
+  card.querySelector('.tss-cam-gallery').addEventListener('click', () => {
     cleanup()
     tssPickFile(subject, note, kind, onDone, onCancel)
   })
@@ -496,6 +513,8 @@ globalThis.__tss_stopCamera = () => {
   } catch (e) {}
   const r = document.querySelector('.tss-cam-root')
   if (r && r.parentNode) r.parentNode.removeChild(r)
+  const s = document.querySelector('.checkin-cam-slot')
+  if (s) s.innerHTML = ''
 }
 
 // 文件选择兜底（移动端 capture=environment 仍会唤起本机相机）

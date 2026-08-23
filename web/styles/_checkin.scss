@@ -246,6 +246,30 @@
 }
 
 // ===== 实时相机：居中卡片（不再整页覆盖，减少切换卡顿）=====
+// 内嵌到打卡弹窗的相机插槽：拍照时相机直接显示在弹窗内，不再另开整页覆盖层。
+.checkin-cam-slot {
+  margin-bottom: 12px;
+  border-radius: $radius;
+  overflow: hidden;
+  background: #000;
+
+  // 无相机内容时（拍照未开始/已结束）隐藏，不占位
+  &:empty {
+    display: none;
+  }
+
+  .tss-cam-embed {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .tss-cam-video {
+    height: 42vh;
+    min-height: 220px;
+  }
+}
+
 .tss-cam-root {
   position: fixed;
   top: 50%;
