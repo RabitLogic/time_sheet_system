@@ -10,14 +10,15 @@ fn checkin_modal(emit : Emit[Msg], model : Model) -> Html {
     div(class="checkin-root") <| [
       div(class="checkin-overlay", on_click=emit(CloseCheckin), nothing),
       div(class="checkin-panel") <| [
+        // 相机插槽固定为面板首个节点（不随 show_cam 重建），
+        // 否则重渲染会移除 JS 已挂入的相机卡片，导致「点击拍照没有相机界面」。
+        div(class="checkin-cam-slot", nothing),
         if model.show_cam {
           // 拍照中：只显示相机（JS 挂入插槽，含独立标题/关闭），避免弹窗内容堆叠
-          div(class="checkin-cam-slot", nothing)
+          nothing
         } else {
           div(class="checkin-body") <| [
             checkin_head(emit),
-            // 相机插槽：拍照时 JS 将相机卡片内置显示在此处，不再另开整页覆盖层
-            div(class="checkin-cam-slot", nothing),
             checkin_preview(model),
             checkin_note_field(emit, model),
             checkin_actions(emit, model),
