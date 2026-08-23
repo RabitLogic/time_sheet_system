@@ -336,7 +336,7 @@
   background: #000;
 }
 
-/* 位置选择条（候选名称可点选） */
+/* 位置选择条（当前定位 + 附近地点，列表式选择） */
 .tss-cam-loc {
   padding: 8px 12px;
   background: rgba(15, 23, 42, 0.85);
@@ -344,38 +344,93 @@
 }
 
 .tss-loc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 12px;
   font-weight: 600;
-  opacity: 0.8;
+  opacity: 0.85;
   margin-bottom: 6px;
+}
+
+.tss-loc-reload {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &:active {
+    transform: scale(0.92);
+  }
 }
 
 .tss-loc-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 108px;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 150px;
   overflow-y: auto;
 }
 
-.tss-loc-chip {
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.08);
+.tss-loc-loading {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+  padding: 6px 2px;
+}
+
+.tss-loc-divider {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  padding: 6px 2px 2px;
+}
+
+.tss-loc-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
   color: #fff;
   font-size: 12px;
-  padding: 5px 9px;
-  border-radius: 999px;
+  padding: 8px 10px;
+  border-radius: 8px;
   cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+  text-align: left;
   transition: background 0.15s, border-color 0.15s;
 
+  &:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
   &.sel {
-    background: color('primary');
+    background: rgba(37, 99, 235, 0.35);
     border-color: color('primary');
   }
+}
+
+.tss-loc-item-radio {
+  flex-shrink: 0;
+  width: 12px;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.tss-loc-item.sel .tss-loc-item-radio {
+  color: #fff;
+}
+
+.tss-loc-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tss-cam-bottom {
