@@ -127,6 +127,21 @@ extern "js" fn save_checkin_note(note : String) -> Unit =
   #| (note) => { try { globalThis.localStorage.setItem("tss_checkin_note", note) } catch (e) { } }
 
 ///|
+/// 读取主题偏好（localStorage，深色返回 true）。
+extern "js" fn load_theme() -> Bool =
+  #| () => { try { return globalThis.localStorage.getItem("tss_theme") === "1" } catch (e) { return false } }
+
+///|
+/// 保存主题偏好。
+extern "js" fn save_theme(dark : Bool) -> Unit =
+  #| (dark) => { try { globalThis.localStorage.setItem("tss_theme", dark ? "1" : "0") } catch (e) { } }
+
+///|
+/// 应用主题：在 <html> 上设置 data-theme，驱动 SCSS 变量切换（亮/暗）。
+extern "js" fn apply_theme(dark : Bool) -> Unit =
+  #| (dark) => { try { document.documentElement.setAttribute("data-theme", dark ? "dark" : "light") } catch (e) { } }
+
+///|
 /// 读取某年某月已保存的打卡记录（localStorage，JSON 数组，无记录返回 "[]"）。
 extern "js" fn load_checkins(year : Int, month : Int) -> String =
   #| (year, month) => {

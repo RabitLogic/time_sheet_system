@@ -61,11 +61,18 @@ $breakpoints: (
   --shadow: #{$shadow};
 }
 
-// 暗夜模式：跟随系统深色偏好切换调色板变量
+// 跟随系统深色偏好（未手动指定时）
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     @each $name, $value in $colors-dark {
       --#{$name}: #{$value};
     }
+  }
+}
+
+// 手动指定主题（顶栏按钮切换）：data-theme="dark" 强制深色
+:root[data-theme='dark'] {
+  @each $name, $value in $colors-dark {
+    --#{$name}: #{$value};
   }
 }

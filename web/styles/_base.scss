@@ -19,6 +19,14 @@ body {
   line-height: 1.6;
 }
 
+// 输入框统一用淡色底（非纯白），与白色卡片区分；深色主题下为深灰
+input,
+textarea,
+select {
+  background: color('border-tint');
+  color: color('text');
+}
+
 .app {
   max-width: 960px;
   margin: 0 auto;

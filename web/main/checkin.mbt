@@ -10,14 +10,21 @@ fn checkin_modal(emit : Emit[Msg], model : Model) -> Html {
     div(class="checkin-root") <| [
       div(class="checkin-overlay", on_click=emit(CloseCheckin), nothing),
       div(class="checkin-panel") <| [
-        checkin_head(emit),
-        // 相机插槽：拍照时 JS 将相机卡片内置显示在此处，不再另开整页覆盖层
-        div(class="checkin-cam-slot", nothing),
-        checkin_preview(model),
-        checkin_note_field(emit, model),
-        checkin_actions(emit, model),
-        checkin_edit(emit, model),
-        checkin_list(emit, model),
+        if model.show_cam {
+          // 拍照中：只显示相机（JS 挂入插槽，含独立标题/关闭），避免弹窗内容堆叠
+          div(class="checkin-cam-slot", nothing)
+        } else {
+          div(class="checkin-body") <| [
+            checkin_head(emit),
+            // 相机插槽：拍照时 JS 将相机卡片内置显示在此处，不再另开整页覆盖层
+            div(class="checkin-cam-slot", nothing),
+            checkin_preview(model),
+            checkin_note_field(emit, model),
+            checkin_actions(emit, model),
+            checkin_edit(emit, model),
+            checkin_list(emit, model),
+          ]
+        },
       ],
     ]
   } else {
@@ -305,8 +312,8 @@ fn take_checkin_action(model : Model, emit : Emit[Msg]) -> (Model, Cmd) {
       () => scheduler.add(emit(CheckinCancel)),
     )
   })
-  // 不改变 status（避免 3 秒 toast 定时器触发重渲染）
-  (model, cmd)
+  // 不改变 status（避免 3 秒 toast 定时器触发重渲染）；拍照中只显示相机
+  ({ ..model, show_cam: true }, cmd)
 }
 
 ///|
@@ -328,6 +335,7 @@ fn add_checkin(model : Model, json : String) -> (Model, Cmd) {
           selected_day,
           selected_checkin: 0,
           show_checkin: true,
+          show_cam: false,
           status: "打卡成功",
         },
         none,

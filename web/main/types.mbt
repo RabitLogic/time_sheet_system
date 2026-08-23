@@ -22,6 +22,7 @@ enum Msg {
   ClearDay(Int)
   ToggleSalary
   ToggleRate
+  ToggleTheme
   ClearStatus
   OpenCheckin
   CloseCheckin
@@ -61,8 +62,10 @@ struct Model {
   selected_day : Int
   show_salary : Bool
   show_rate : Bool
+  dark : Bool
   checkins : Array[Checkin]
   show_checkin : Bool
+  show_cam : Bool
   selected_checkin : Int
   checkin_note : String
   edit_checkin : Bool

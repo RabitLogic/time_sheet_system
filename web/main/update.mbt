@@ -56,16 +56,27 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
     ClearDay(day) => ({ ..model, days: clear_day(model.days, day) }, none)
     ToggleSalary => ({ ..model, show_salary: !model.show_salary }, none)
     ToggleRate => ({ ..model, show_rate: !model.show_rate }, none)
+    ToggleTheme => {
+      let next = !model.dark
+      (
+        { ..model, dark: next },
+        @cmd.custom_cmd(_ => {
+          save_theme(next)
+          apply_theme(next)
+        }),
+      )
+    }
     ClearStatus => ({ ..model, status: "" }, none)
     OpenCheckin => ({ ..model, show_checkin: true, selected_checkin: 0 }, none)
     CloseCheckin =>
       (
-        { ..model, show_checkin: false },
+        { ..model, show_checkin: false, show_cam: false },
         @cmd.custom_cmd(_ => stop_checkin_camera()),
       )
     TakeCheckin => take_checkin_action(model, emit)
     CheckinResult(json) => add_checkin(model, json)
-    CheckinCancel => ({ ..model, status: "已取消打卡" }, none)
+    CheckinCancel =>
+      ({ ..model, status: "已取消打卡", show_cam: false }, none)
     SelectCheckin(i) => ({ ..model, selected_checkin: i }, none)
     DeleteCheckin(i) => delete_checkin_action(model, i)
     SaveCheckinPhoto => save_checkin_photo_action(model)

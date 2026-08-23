@@ -19,8 +19,10 @@ fn initial_model() -> Model {
     selected_day: 1,
     show_salary: false,
     show_rate: false,
+    dark: load_theme(),
     checkins: [],
     show_checkin: false,
+    show_cam: false,
     selected_checkin: 0,
     checkin_note: load_checkin_note(),
     edit_checkin: false,
@@ -47,7 +49,9 @@ fn initial_model() -> Model {
   }
   // 载入本月已保存的数据（若有），实现每月工时/金额持久化；同时载入本月打卡记录
   let m = load_month_data(model, model.year, model.month)
-  { ..m, checkins: load_checkins_model(m.year, m.month) }
+  let m2 = { ..m, checkins: load_checkins_model(m.year, m.month) }
+  apply_theme(m2.dark)
+  m2
 }
 
 ///|

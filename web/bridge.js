@@ -363,7 +363,27 @@ async function tssBuildCheckinPayload(img, opts) {
     loc: locText,
     badge: opts.badge || '打卡',
   })
-  const photo = canvas.toDataURL('image/jpeg', 0.9)
+  // 异步编码（toBlob 不阻塞主线程），避免拍照瞬间卡顿
+  const photo = await new Promise((resolve) => {
+    if (typeof canvas.toBlob === 'function') {
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(canvas.toDataURL('image/jpeg', 0.9))
+            return
+          }
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result)
+          reader.onerror = () => resolve(canvas.toDataURL('image/jpeg', 0.9))
+          reader.readAsDataURL(blob)
+        },
+        'image/jpeg',
+        0.9,
+      )
+    } else {
+      resolve(canvas.toDataURL('image/jpeg', 0.9))
+    }
+  })
   return JSON.stringify({
     photo,
     date,
@@ -565,12 +585,29 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
 
   card.querySelector('.tss-cam-close').addEventListener('click', () => finish(onCancel))
   card.querySelector('.tss-cam-shutter').addEventListener('click', shoot)
+  // 绑定实时流到 video：非阻塞播放，播放后标记 ready（隐藏「启动中」占位）
+  const bindVideo = (stream) => {
+    video.srcObject = stream
+    video.classList.add('ready')
+    video.play().catch(() => {})
+  }
   card.querySelector('.tss-cam-flip').addEventListener('click', async () => {
-    tssCamFacing = tssCamFacing === 'environment' ? 'user' : 'environment'
+    const next = tssCamFacing === 'environment' ? 'user' : 'environment'
+    // 优先用 applyConstraints 平滑切换（不重启流，避免闪黑/卡顿）
+    const track = tssCamStream && tssCamStream.getVideoTracks()[0]
+    if (track && typeof track.applyConstraints === 'function') {
+      try {
+        await track.applyConstraints({ facingMode: next })
+        tssCamFacing = next
+        return
+      } catch (e) {
+        /* 回退：重启流 */
+      }
+    }
+    tssCamFacing = next
     try {
       const stream = await tssCamStart(tssCamFacing)
-      video.srcObject = stream
-      await video.play()
+      bindVideo(stream)
     } catch (e) {
       // 切失败就留在当前画面
     }
@@ -581,10 +618,7 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
   })
 
   tssCamStart(tssCamFacing)
-    .then((stream) => {
-      video.srcObject = stream
-      return video.play()
-    })
+    .then(bindVideo)
     .catch(() => {
       // 相机不可用/权限被拒：回退到文件选择
       if (!settled) {

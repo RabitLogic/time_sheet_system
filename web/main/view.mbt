@@ -4,7 +4,7 @@
 ///|
 fn view(model : Model, emit : Emit[Msg]) -> Html {
   div(class="app") <| [
-    topbar(emit),
+    topbar(emit, model),
     if model.loaded {
       editor_section(emit, model)
     } else {
@@ -17,13 +17,22 @@ fn view(model : Model, emit : Emit[Msg]) -> Html {
 }
 
 ///|
-/// 顶部细条：应用名 + 水印打卡 + 导出当前月数据。
-fn topbar(emit : Emit[Msg]) -> Html {
+/// 顶部细条：应用名 + 主题切换 + 水印打卡 + 导出当前月数据。
+fn topbar(emit : Emit[Msg], model : Model) -> Html {
   div(class="topbar") <| [
     span(class="app-title", "外包人员工时记录"),
     div(class="topbar-actions") <| [
       button(class="ghost-btn", on_click=emit(OpenCheckin), "📷 打卡"),
       button(class="ghost-btn", on_click=emit(Export), "📤 导出"),
+      button(
+        class="ghost-btn",
+        on_click=emit(ToggleTheme),
+        if model.dark {
+          "☀️ 浅色"
+        } else {
+          "🌙 深色"
+        },
+      ),
     ],
   ]
 }
