@@ -91,7 +91,7 @@ const tssFormatDate = (d) =>
 const tssFormatTime = (d) =>
   tssPad2(d.getHours()) + ':' + tssPad2(d.getMinutes()) + ':' + tssPad2(d.getSeconds())
 
-// 获取定位（限时，失败返回空坐标）。先高精度，超时后用低精度快速兜底，加快出结果。
+// 获取定位（限时，失败返回空坐标）。单次请求、充分防御，避免在个别 WebView 上崩溃。
 function tssGetLocation(timeout = 8000) {
   return new Promise((resolve) => {
     const fail = () => resolve({ lat: '', lng: '', ok: false })
@@ -106,35 +106,33 @@ function tssGetLocation(timeout = 8000) {
         resolve(r)
       }
     }
-    const ok = (pos) =>
-      finish({
-        lat: pos.coords.latitude.toFixed(6),
-        lng: pos.coords.longitude.toFixed(6),
-        acc: pos.coords.accuracy || 0,
-        ok: true,
-      })
-    const ask = (high) => {
-      try {
-        navigator.geolocation.getCurrentPosition(
-          ok,
-          () => finish({ lat: '', lng: '', ok: false }),
-          {
-            enableHighAccuracy: high,
-            timeout: high ? Math.min(timeout, 6000) : 3000,
-            maximumAge: 60000,
-          },
-        )
-      } catch (e) {
-        finish({ lat: '', lng: '', ok: false })
-      }
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          let lat = ''
+          let lng = ''
+          try {
+            if (pos && pos.coords) {
+              lat = String(pos.coords.latitude)
+              lng = String(pos.coords.longitude)
+            }
+          } catch (e) {
+            /* 坐标读取失败视为无定位 */
+          }
+          finish({
+            lat: lat ? Number(lat).toFixed(6) : '',
+            lng: lng ? Number(lng).toFixed(6) : '',
+            ok: !!(lat && lng),
+          })
+        },
+        () => fail(),
+        { enableHighAccuracy: true, timeout, maximumAge: 60000 },
+      )
+    } catch (e) {
+      fail()
     }
-    ask(true)
-    // 高精度 6s 未回 → 用低精度（通常更快拿到缓存定位）兜底一次
-    setTimeout(() => {
-      if (!done) ask(false)
-    }, 6500)
     // 兜底：超时强制返回
-    setTimeout(() => finish({ lat: '', lng: '', ok: false }), timeout + 1000)
+    setTimeout(() => finish({ lat: '', lng: '', ok: false }), timeout + 500)
   })
 }
 
@@ -174,10 +172,7 @@ async function tssReverseGeocode(lat, lng, zoom = 18) {
       '&addressdetails=1'
     const res = await fetch(url, {
       signal: ctl.signal,
-      headers: {
-        'Accept': 'application/json',
-        'User-Agent': 'TimeSheet-Outsource/1.0 (外包人员工时记录 by RabitLogic)',
-      },
+      headers: { 'Accept': 'application/json' },
     })
     clearTimeout(timer)
     if (!res.ok) return ''
@@ -523,23 +518,32 @@ function tssShowCamera(subject, note, kind, onDone, onCancel) {
         '</div>'
     }
     // 1) 先取基础候选（街道/区域/备注/GPS），立即响应、不阻塞相机
-    tssGetLocBase(note).then(({ lat, lng, names }) => {
-      locCands = names && names.length ? names : ['位置未知']
-      selLoc = locCands[0]
-      curLat = lat
-      curLng = lng
-      renderLocBar()
-      // 2) 再异步补充「附近的地点」列表，供用户自主选择
-      if (lat && lng) {
-        tssNearbyPlaces(lat, lng).then((nearby) => {
-          if (!nearby.length) return
-          for (const n of nearby) {
-            if (!locCands.includes(n)) locCands.push(n)
-          }
-          renderLocBar()
-        })
-      }
-    })
+    tssGetLocBase(note)
+      .then(({ lat, lng, names }) => {
+        locCands = names && names.length ? names : ['位置未知']
+        selLoc = locCands[0]
+        curLat = lat
+        curLng = lng
+        renderLocBar()
+        // 2) 再异步补充「附近的地点」列表，供用户自主选择
+        if (lat && lng) {
+          tssNearbyPlaces(lat, lng)
+            .then((nearby) => {
+              if (!nearby.length) return
+              for (const n of nearby) {
+                if (!locCands.includes(n)) locCands.push(n)
+              }
+              renderLocBar()
+            })
+            .catch(() => {})
+        }
+      })
+      .catch(() => {
+        // 定位失败也保证有可选候选，绝不抛错崩溃
+        locCands = ['位置未知']
+        selLoc = '位置未知'
+        renderLocBar()
+      })
   }
   loadLoc()
 

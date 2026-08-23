@@ -24,6 +24,7 @@
 .ghost-btn {
   @include btn-base;
   @include hover-bg;
-  padding: 7px 14px;
-  font-size: 14px;
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 7px;
 }
