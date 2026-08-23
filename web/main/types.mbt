@@ -36,6 +36,12 @@ enum Msg {
   CheckinSavedToGallery(Bool)
   CheckinShared(Bool)
   SetCheckinNote(String)
+  EditCheckin(Int)
+  SetEditDate(String)
+  SetEditTime(String)
+  SetEditAddr(String)
+  SaveCheckinEdit
+  CancelCheckinEdit
 }
 
 ///|
@@ -59,6 +65,10 @@ struct Model {
   show_checkin : Bool
   selected_checkin : Int
   checkin_note : String
+  edit_checkin : Bool
+  edit_date : String
+  edit_time : String
+  edit_addr : String
 } derive(Eq)
 
 ///|

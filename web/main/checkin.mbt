@@ -16,6 +16,7 @@ fn checkin_modal(emit : Emit[Msg], model : Model) -> Html {
         checkin_preview(model),
         checkin_note_field(emit, model),
         checkin_actions(emit, model),
+        checkin_edit(emit, model),
         checkin_list(emit, model),
       ],
     ]
@@ -141,7 +142,10 @@ fn checkin_item(emit : Emit[Msg], model : Model, i : Int) -> Html {
       ],
       span(checkin_loc_text(c)),
     ],
-    button(class="checkin-del", on_click=emit(DeleteCheckin(i)), "🗑"),
+    div(class="checkin-item-actions") <| [
+      button(class="checkin-edit-btn", on_click=emit(EditCheckin(i)), "✏️"),
+      button(class="checkin-del", on_click=emit(DeleteCheckin(i)), "🗑"),
+    ],
   ]
 }
 
@@ -153,6 +157,126 @@ fn checkin_loc_text(c : Checkin) -> String {
   } else {
     "位置未知"
   }
+}
+
+///|
+/// 编辑打卡时间/地点（日期 + 时间 + 位置名称），保存后更新记录。
+fn checkin_edit(emit : Emit[Msg], model : Model) -> Html {
+  if model.edit_checkin {
+    div(class="checkin-edit") <| [
+      div(class="checkin-edit-title") <| [
+        strong("✏️ 编辑打卡"),
+        button(class="checkin-close", on_click=emit(CancelCheckinEdit), "✕"),
+      ],
+      div(class="checkin-field") <| [
+        span(class="checkin-note-label", "日期"),
+        input(
+          class="checkin-note-input",
+          value=model.edit_date,
+          placeholder="YYYY-MM-DD",
+          on_input=emit.map(s => SetEditDate(s)),
+        ),
+      ],
+      div(class="checkin-field") <| [
+        span(class="checkin-note-label", "时间"),
+        input(
+          class="checkin-note-input",
+          value=model.edit_time,
+          placeholder="HH:MM:SS",
+          on_input=emit.map(s => SetEditTime(s)),
+        ),
+      ],
+      div(class="checkin-field") <| [
+        span(class="checkin-note-label", "位置"),
+        input(
+          class="checkin-note-input",
+          value=model.edit_addr,
+          placeholder="位置名称",
+          on_input=emit.map(s => SetEditAddr(s)),
+        ),
+      ],
+      div(class="checkin-actions-row") <| [
+        button(
+          class="btn checkin-sub",
+          on_click=emit(CancelCheckinEdit),
+          "取消",
+        ),
+        button(
+          class="btn checkin-sub",
+          on_click=emit(SaveCheckinEdit),
+          "保存",
+        ),
+      ],
+    ]
+  } else {
+    nothing
+  }
+}
+
+///|
+/// 开始编辑第 i 条打卡记录（预填当前时间/地点到编辑框）。
+fn edit_checkin_action(model : Model, i : Int) -> (Model, Cmd) {
+  if model.checkins.length() == 0 {
+    return ({ ..model, edit_checkin: false }, none)
+  }
+  let idx = safe_idx(model.checkins.length(), i)
+  let c = model.checkins[idx]
+  (
+    {
+      ..model,
+      selected_checkin: idx,
+      edit_checkin: true,
+      edit_date: c.date,
+      edit_time: if c.time.length() >= 19 {
+        c.time[11:19].to_owned()
+      } else {
+        c.time
+      },
+      edit_addr: c.addr,
+    },
+    none,
+  )
+}
+
+///|
+/// 保存打卡时间/地点编辑：更新选中记录的时间与地点并持久化。
+fn save_checkin_edit_action(model : Model) -> (Model, Cmd) {
+  if model.checkins.length() == 0 {
+    return ({ ..model, edit_checkin: false }, none)
+  }
+  let i = safe_idx(model.checkins.length(), model.selected_checkin)
+  let c = model.checkins[i]
+  let new_date = if model.edit_date != "" { model.edit_date } else { c.date }
+  let new_time = if model.edit_time.length() >= 5 {
+    new_date + " " + model.edit_time
+  } else {
+    c.time
+  }
+  let checkins : Array[Checkin] = []
+  for idx in 0..<model.checkins.length() {
+    if idx == i {
+      checkins.push({
+        date: new_date,
+        time: new_time,
+        lat: c.lat,
+        lng: c.lng,
+        addr: model.edit_addr,
+        photo: c.photo,
+      })
+    } else {
+      checkins.push(model.checkins[idx])
+    }
+  }
+  save_checkins(model.year, model.month, checkins_to_json(checkins))
+  (
+    {
+      ..model,
+      checkins,
+      edit_checkin: false,
+      status: "已更新打卡时间/地点",
+    },
+    none,
+  )
 }
 
 ///|

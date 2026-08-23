@@ -22,7 +22,11 @@ fn initial_model() -> Model {
     checkins: [],
     show_checkin: false,
     selected_checkin: 0,
-    checkin_note: "",
+    checkin_note: load_checkin_note(),
+    edit_checkin: false,
+    edit_date: "",
+    edit_time: "",
+    edit_addr: "",
   }
   let model = match @lib.parse_template_rows(get_default_template()) {
     Ok(sheet) =>

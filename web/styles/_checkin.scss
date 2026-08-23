@@ -177,6 +177,31 @@
   font-size: 13px;
 }
 
+// 编辑打卡（时间/地点）面板
+.checkin-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid color('primary');
+  border-radius: $radius;
+  background: color('primary-tint');
+}
+
+.checkin-edit-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.checkin-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .checkin-list {
   display: flex;
   flex-direction: column;
@@ -232,6 +257,24 @@
     color: color('muted');
     @include ellipsis;
   }
+}
+
+.checkin-item-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.checkin-edit-btn {
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: $radius-sm;
+  @include hover-bg(#eef2ff);
+  flex-shrink: 0;
 }
 
 .checkin-del {

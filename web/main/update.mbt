@@ -88,7 +88,14 @@ fn update(model : Model, msg : Msg, emit : Emit[Msg]) -> (Model, Cmd) {
         { ..model, status: if ok { "已调起分享" } else { "分享失败" } },
         none,
       )
-    SetCheckinNote(s) => ({ ..model, checkin_note: s }, none)
+    SetCheckinNote(s) =>
+      ({ ..model, checkin_note: s }, @cmd.custom_cmd(_ => save_checkin_note(s)))
+    EditCheckin(i) => edit_checkin_action(model, i)
+    SetEditDate(s) => ({ ..model, edit_date: s }, none)
+    SetEditTime(s) => ({ ..model, edit_time: s }, none)
+    SetEditAddr(s) => ({ ..model, edit_addr: s }, none)
+    SaveCheckinEdit => save_checkin_edit_action(model)
+    CancelCheckinEdit => ({ ..model, edit_checkin: false }, none)
   }
   // 数据变更后自动持久化当前月份（导航类已自行处理读写）
   match msg {

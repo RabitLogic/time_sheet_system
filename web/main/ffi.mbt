@@ -117,6 +117,16 @@ extern "js" fn share_checkin_photo(
   #| }
 
 ///|
+/// 读取上次输入的打卡位置备注（localStorage），用于下次打卡预填。
+extern "js" fn load_checkin_note() -> String =
+  #| () => { try { return globalThis.localStorage.getItem("tss_checkin_note") || "" } catch (e) { return "" } }
+
+///|
+/// 保存打卡位置备注（记录上次输入，下次打卡自动预填）。
+extern "js" fn save_checkin_note(note : String) -> Unit =
+  #| (note) => { try { globalThis.localStorage.setItem("tss_checkin_note", note) } catch (e) { } }
+
+///|
 /// 读取某年某月已保存的打卡记录（localStorage，JSON 数组，无记录返回 "[]"）。
 extern "js" fn load_checkins(year : Int, month : Int) -> String =
   #| (year, month) => {
