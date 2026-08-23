@@ -271,8 +271,10 @@ fn field(
 
 ///|
 /// 工价字段：隐私遮罩 + 眼睛切换（对齐 Electron 的 工价 eye）。
+/// 眼睛只控制工价本身（show_rate），不再与汇总金额（show_salary）联动，
+/// 避免点一个眼睛时多处数值同时变化造成「闪烁」错觉。
 fn rate_field(model : Model, total_w : Double) -> @moui.View[Msg] {
-  let shown = model.show_rate || model.show_salary
+  let shown = model.show_rate
   row(
     [
       field(
@@ -594,7 +596,7 @@ fn day_detail_card(model : Model, content_w : Double) -> @moui.View[Msg] {
       ],
       spacing=10,
     ),
-    background=c_card_slate(),
+    background=c_card(),
     width=content_w,
   )
 }
@@ -627,7 +629,7 @@ fn legend_section(content_w : Double) -> @moui.View[Msg] {
       align=@style.CrossAlign::Start,
       spacing=6,
     ),
-    background=c_card_slate(),
+    background=c_card(),
     width=content_w,
   )
 }
