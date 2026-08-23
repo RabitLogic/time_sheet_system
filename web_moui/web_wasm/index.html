@@ -353,8 +353,14 @@
           return "unsupported";
         }
         try {
+          // 移动端/窄屏降低采集分辨率，减少打开摄像头与切换时的卡顿
+          const mobile =
+            /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+            window.innerWidth <= 480;
+          const camW = mobile ? 960 : 1280;
+          const camH = mobile ? 540 : 720;
           const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+            video: { facingMode: facing, width: { ideal: camW }, height: { ideal: camH } },
             audio: false,
           });
           camStream = stream;
@@ -484,33 +490,62 @@
         if (camState === "active") alignCamVideo();
       });
 
-      bootMouiWasmGcApp({
-        wasmUrl: new URL(
-          "../../_build/wasm-gc/debug/build/web_moui/web_wasm/web_wasm.wasm",
-          import.meta.url,
-        ),
-        canvasHost: "#canvas-host",
-        imports: { moui_timesheet: mouiTimesheet, moui_camera: mouiCamera },
-        onStatus: setStatus,
-        onPrint(ch) {
-          if (ch === "\n") {
-            append(line);
-            line = "";
-          } else {
-            line += ch;
-          }
-        },
-      })
-        .then(() => {
-          status.textContent = "Running";
-          append("MoonBit wasm-gc started.");
+      // ===== 环境自检：WebAssembly GC（wasm-gc）=====
+      // MoUI 的 Web 目标编译为 wasm-gc，旧版 Android 系统 WebView 不支持会导致
+      // 无法加载（黑屏/一直 Failed）。这里先用一个最小 GC 模块探测，给出友好提示。
+      const supportsWasmGc = () => {
+        try {
+          return WebAssembly.validate(
+            new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 0x4e, 1, 0x5f, 0]),
+          );
+        } catch (e) {
+          return false;
+        }
+      };
+      const showFatal = (title, lines) => {
+        document.body.classList.add("failed");
+        status.textContent = title;
+        for (const l of lines) append(l);
+      };
+
+      if (!supportsWasmGc()) {
+        showFatal("无法运行：缺少 WebAssembly GC", [
+          "当前环境的 WebView 不支持 WebAssembly GC（wasm-gc），无法运行本应用。",
+          "请在 Android 上更新系统 WebView 后重试：设置 → 应用 → Android System WebView → 更新。",
+          "或：打开系统 Chrome（119 及以上）后重试。",
+        ]);
+      } else {
+        bootMouiWasmGcApp({
+          wasmUrl: new URL(
+            "../../_build/wasm-gc/debug/build/web_moui/web_wasm/web_wasm.wasm",
+            import.meta.url,
+          ),
+          canvasHost: "#canvas-host",
+          imports: { moui_timesheet: mouiTimesheet, moui_camera: mouiCamera },
+          onStatus: setStatus,
+          onPrint(ch) {
+            if (ch === "\n") {
+              append(line);
+              line = "";
+            } else {
+              line += ch;
+            }
+          },
         })
-        .catch((error) => {
-          document.body.classList.add("failed");
-          status.textContent = "Failed";
-          append(error.stack || String(error));
-          console.error(error);
-        });
+          .then(() => {
+            status.textContent = "Running";
+            append("MoonBit wasm-gc started.");
+          })
+          .catch((error) => {
+            const msg = String((error && error.stack) || error || "");
+            showFatal("运行失败", [
+              msg,
+              "若提示与 WebAssembly / GC 相关，请更新 Android 系统 WebView 或使用较新的 Chrome（119+）。",
+              "若提示摄像头/定位权限，请在系统设置中允许本应用的相机与位置权限。",
+            ]);
+            console.error(error);
+          });
+      }
     </script>
   </body>
 </html>
