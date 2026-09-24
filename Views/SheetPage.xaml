@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:KMH.RecordSheets.ViewModels"
+             x:Class="KMH.RecordSheets.Views.SheetPage"
+             x:DataType="vm:MonthSheetViewModel"
+             Title="外包人员工时">
+
+    <ContentPage.Resources>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}" />
+            <Setter Property="Background" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}" />
+        </Style>
+        <Style x:Key="FieldBox" TargetType="Border">
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}" />
+            <Setter Property="Background" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray950}}" />
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="Label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray200}}" />
+        </Style>
+        <Style x:Key="Muted" TargetType="Label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray300}}" />
+        </Style>
+        <Style x:Key="Stat" TargetType="Label">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontAttributes" Value="Bold" />
+        </Style>
+
+        <!-- 覆盖全局样式：浅色下占位符要看得清 -->
+        <Style TargetType="Entry">
+            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}" />
+        </Style>
+        <Style TargetType="TimePicker">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource Gray100}}" />
+        </Style>
+        <Style TargetType="DatePicker">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource Gray100}}" />
+        </Style>
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="12" Spacing="12">
+
+            <!-- 表头 -->
+            <Border Style="{StaticResource Card}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="10">
+
+                    <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
+                        <Label Text="姓名" Style="{StaticResource FieldLabel}" />
+                        <Border Style="{StaticResource FieldBox}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <Entry Text="{Binding Name}" AutomationId="entry-name" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="4">
+                        <Label Text="项目" Style="{StaticResource FieldLabel}" />
+                        <Border Style="{StaticResource FieldBox}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <Entry Text="{Binding Project}" AutomationId="entry-project" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Spacing="4">
+                        <Label Text="主体" Style="{StaticResource FieldLabel}" />
+                        <Border Style="{StaticResource FieldBox}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <Entry Text="{Binding Subject}" AutomationId="entry-subject" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="2" Grid.Column="0" Spacing="4">
+                        <Label Text="工价（元/小时）" Style="{StaticResource FieldLabel}" IsVisible="{Binding IsByTime}" />
+                        <Border Style="{StaticResource FieldBox}" IsVisible="{Binding IsByTime}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <Entry Text="{Binding RateText}" Keyboard="Numeric" AutomationId="entry-rate" />
+                        </Border>
+                        <Label Text="日薪（元/天）" Style="{StaticResource FieldLabel}" IsVisible="{Binding ByDay}" />
+                        <Border Style="{StaticResource FieldBox}" IsVisible="{Binding ByDay}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <Entry Text="{Binding DailyRateText}" Keyboard="Numeric" AutomationId="entry-daily-rate" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="4">
+                        <Label Text="扣款（元）" Style="{StaticResource FieldLabel}" />
+                        <Border Style="{StaticResource FieldBox}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <Entry Text="{Binding DeductionText}" Keyboard="Numeric" AutomationId="entry-deduction" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Grid Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto" RowSpacing="4">
+                        <Label Text="计工方式（点按钮切换）" Style="{StaticResource FieldLabel}" />
+                        <Button Grid.Row="1" Text="{Binding ModeButtonText}" FontSize="13" HeightRequest="44"
+                                Command="{Binding ToggleModeCommand}" AutomationId="btn-mode" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- 月历 -->
+            <Border Style="{StaticResource Card}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="10">
+
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="◀" WidthRequest="48" HeightRequest="40" Padding="0"
+                                FontSize="14" Command="{Binding PreviousMonthCommand}" AutomationId="prev-month" />
+                        <Label Grid.Column="1" Text="{Binding MonthText}" FontSize="18" FontAttributes="Bold"
+                               HorizontalOptions="Center" VerticalOptions="Center" AutomationId="month-title" />
+                        <Button Grid.Column="2" Text="▶" WidthRequest="48" HeightRequest="40" Padding="0"
+                                FontSize="14" Command="{Binding NextMonthCommand}" AutomationId="next-month" />
+                    </Grid>
+
+                    <Grid x:Name="CalendarGrid"
+                          ColumnDefinitions="*,*,*,*,*,*,*"
+                          RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                          RowSpacing="2" ColumnSpacing="2" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="🍚 饭点设置" FontSize="13" HeightRequest="42"
+                                Command="{Binding OpenSettingsCommand}" AutomationId="btn-meal" />
+                        <Button Grid.Column="1" Text="📤 导出 Excel" FontSize="13" HeightRequest="42"
+                                Command="{Binding ExportCommand}" AutomationId="btn-export" />
+                    </Grid>
+
+                    <Label Text="{Binding FormulaHint}" Style="{StaticResource Muted}" AutomationId="formula-hint" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 当天 -->
+            <Border Style="{StaticResource Card}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="12">
+
+                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                        <Label Grid.Column="0" Text="{Binding DayTitle}" FontSize="16" FontAttributes="Bold"
+                               VerticalOptions="Center" AutomationId="day-title" />
+                        <Border Grid.Column="1" Padding="8,2" StrokeThickness="0"
+                                Background="{AppThemeBinding Light=#DFF5E9, Dark=#1E3A2C}"
+                                IsVisible="{Binding ShowShift}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="10" />
+                            </Border.StrokeShape>
+                            <Label Text="{Binding ShiftText}" FontSize="12"
+                                   TextColor="{AppThemeBinding Light=#04663F, Dark=#7FE0AF}" />
+                        </Border>
+                        <Label Grid.Column="2" Text="{Binding DayHint}" Style="{StaticResource Muted}"
+                               VerticalOptions="Center" AutomationId="day-hint" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsByTime}">
+                        <VerticalStackLayout Grid.Column="0" Spacing="4">
+                            <Label Text="上班时间" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="8" />
+                                </Border.StrokeShape>
+                                <TimePicker Time="{Binding DayStart}" AutomationId="day-start" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="下班时间" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="8" />
+                                </Border.StrokeShape>
+                                <TimePicker Time="{Binding DayEnd}" AutomationId="day-end" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <!-- 按天模式：只标上不上班 -->
+                    <Button Text="{Binding DayWorkedButtonText}" FontSize="13" HeightRequest="42"
+                            IsVisible="{Binding ByDay}" Command="{Binding ToggleDayWorkedCommand}"
+                            AutomationId="btn-day-worked" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <VerticalStackLayout Grid.Column="0" Spacing="2" IsVisible="{Binding IsByTime}">
+                            <Label Text="当天工时" Style="{StaticResource FieldLabel}" />
+                            <Label Text="{Binding DayHoursText}" Style="{StaticResource Stat}"
+                                   AutomationId="day-hours" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2">
+                            <Label Text="当天工价" Style="{StaticResource FieldLabel}" />
+                            <Label Text="{Binding DayPriceText}" Style="{StaticResource Stat}"
+                                   AutomationId="day-price" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <Button Text="🗑 清除当天" FontSize="13" HeightRequest="42"
+                            Command="{Binding ClearDayCommand}" AutomationId="btn-clear-day" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 报销 -->
+            <Border Style="{StaticResource Card}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="12">
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Grid.Column="0" Text="报销（车票等）" FontSize="16" FontAttributes="Bold"
+                               VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="{Binding ExpenseTotalText}" Style="{StaticResource Stat}"
+                               VerticalOptions="Center" AutomationId="expense-total" />
+                    </Grid>
+
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding ExpenseItems}" Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ExpenseItem">
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                    <Label Grid.Column="0" Text="{Binding DateText}" Style="{StaticResource Muted}"
+                                           VerticalOptions="Center" />
+                                    <Label Grid.Column="1" Text="{Binding ReasonText}" VerticalOptions="Center"
+                                           LineBreakMode="TailTruncation" />
+                                    <Label Grid.Column="2" Text="{Binding AmountText}" FontAttributes="Bold"
+                                           VerticalOptions="Center" />
+                                    <Button Grid.Column="3" Text="🗑" WidthRequest="42" HeightRequest="38"
+                                            Padding="0" FontSize="13" Command="{Binding DeleteCommand}"
+                                            CommandParameter="{Binding .}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                        <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
+                            <Label Text="日期" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="8" />
+                                </Border.StrokeShape>
+                                <DatePicker Date="{Binding NewExpenseDate}" Format="yyyy-MM-dd" AutomationId="expense-date" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="4">
+                            <Label Text="事由" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="8" />
+                                </Border.StrokeShape>
+                                <Entry Text="{Binding NewExpenseReason}" Placeholder="如 高铁"
+                                       AutomationId="expense-reason" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="4">
+                            <Label Text="金额（元）" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource FieldBox}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="8" />
+                                </Border.StrokeShape>
+                                <Entry Text="{Binding NewExpenseAmountText}" Keyboard="Numeric" Placeholder="553.5"
+                                       AutomationId="expense-amount" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <Button Grid.Row="1" Grid.Column="1" Text="➕ 添加报销" FontSize="13" HeightRequest="44"
+                                VerticalOptions="End" Command="{Binding AddExpenseCommand}"
+                                AutomationId="btn-add-expense" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 汇总 -->
+            <Border Style="{StaticResource Card}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="10">
+                        <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="2">
+                            <Label Text="{Binding TotalFirstLabel}" Style="{StaticResource FieldLabel}" />
+                            <Label Text="{Binding TotalHoursText}" Style="{StaticResource Stat}"
+                                   AutomationId="total-hours" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="2">
+                            <Label Text="{Binding LabourTotalLabel}" Style="{StaticResource FieldLabel}" />
+                            <Label Text="{Binding TotalPriceText}" Style="{StaticResource Stat}"
+                                   AutomationId="labour-total" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="2">
+                            <Label Text="扣款" Style="{StaticResource FieldLabel}" />
+                            <Label Text="{Binding TotalDeductionText}" Style="{StaticResource Stat}"
+                                   AutomationId="total-deduction" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
+                            <Label Text="报销" Style="{StaticResource FieldLabel}" />
+                            <Label Text="{Binding ExpenseTotalText}" Style="{StaticResource Stat}"
+                                   AutomationId="summary-expense" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Spacing="2">
+                            <Label Text="实发（工资 + 报销 − 扣款）" Style="{StaticResource FieldLabel}" />
+                            <Label Text="{Binding NetPayText}" FontSize="22" FontAttributes="Bold"
+                                   AutomationId="net-pay" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <Button Text="{Binding MoneyToggleText}" FontSize="13" HeightRequest="42"
+                            Command="{Binding ToggleMoneyCommand}" AutomationId="btn-toggle-money" />
+                </VerticalStackLayout>
+            </Border>
+
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
+                               HorizontalOptions="Center" AutomationId="busy" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
